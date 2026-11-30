@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team
 //
@@ -27,7 +27,11 @@ using System.Linq;
 using System.IO;
 using System.Threading.Tasks;
 using ServiceBusExplorer.Utilities.Helpers;
+#if NETFRAMEWORK
 using Microsoft.ServiceBus.Messaging;
+#else
+using Lease = ServiceBusExplorer.Helpers.PartitionCheckpoint;
+#endif
 using Newtonsoft.Json;
 
 #endregion

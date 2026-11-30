@@ -13,8 +13,8 @@ using ServiceBusExplorer.ServiceBus.Helpers;
 
 namespace ServiceBusExplorer.Helpers
 {
-    /// <summary>Modern queue operations available to the desktop pilot.</summary>
-    public sealed class DesktopServiceBusConnection : IAsyncDisposable
+    /// <summary>Service Bus operations available to the desktop pilot.</summary>
+    public sealed partial class DesktopServiceBusConnection : IAsyncDisposable
     {
         private readonly ServiceBusClient client;
         private readonly ServiceBusAdministrationClient administration;
@@ -25,8 +25,8 @@ namespace ServiceBusExplorer.Helpers
             var properties = ServiceBusConnectionStringProperties.Parse(connectionString);
             entityScope = properties.EntityPath;
             var helper = new ServiceBusHelper2(null) { ConnectionString = connectionString };
-            client = helper.CreateServiceBusClient();
             administration = CreateAdministrationClient(properties, helper);
+            client = helper.CreateServiceBusClient();
         }
 
         public DesktopServiceBusConnection(string fullyQualifiedNamespace, TokenCredential credential)
@@ -113,23 +113,23 @@ namespace ServiceBusExplorer.Helpers
             return $"SharedAccessSignature sr={audience}&sig={Uri.EscapeDataString(Convert.ToBase64String(signature))}&se={expiry}&skn={Uri.EscapeDataString(properties.SharedAccessKeyName)}";
         }
 
-        public async Task<IReadOnlyList<DesktopMessage>> PeekMessagesAsync(
-            string queue, int count, CancellationToken cancellationToken = default)
-        {
-            await using var receiver = client.CreateReceiver(queue);
-            var received = await receiver.PeekMessagesAsync(count, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return received.Select(message => new DesktopMessage(message)).ToList();
-        }
+        public Task<IReadOnlyList<DesktopMessage>> PeekMessagesAsync(
+            string queue, int count, CancellationToken cancellationToken = default) =>
+            PeekMessagesAsync(queue, null, count, cancellationToken);
 
         public async Task SendAsync(string entity, DesktopMessage message, CancellationToken cancellationToken = default)
         {
             ArgumentNullException.ThrowIfNull(message);
+            EnsureEntityScope(entity);
             await using var sender = client.CreateSender(entity);
             await sender.SendMessageAsync(message.ToServiceBusMessage(), cancellationToken).ConfigureAwait(false);
         }
 
-        public ServiceBusProcessor CreateProcessor(string queue, ServiceBusProcessorOptions options) =>
-            client.CreateProcessor(queue, options);
+        public ServiceBusProcessor CreateProcessor(string queue, ServiceBusProcessorOptions options)
+        {
+            EnsureEntityScope(queue);
+            return client.CreateProcessor(queue, options);
+        }
 
         public ValueTask DisposeAsync() => client.DisposeAsync();
     }
