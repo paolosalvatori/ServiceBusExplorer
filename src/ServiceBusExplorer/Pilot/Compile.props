@@ -5,7 +5,7 @@
     <Compile Remove="@(Compile)" />
     <Compile Include="..\Common\Helpers\FilterExpressionHelper.cs" Link="Helpers\FilterExpressionHelper.cs" />
     <Compile Include="Program.cs;CommandLineOptions.cs;ServiceBusExplorerResources.Designer.cs;Properties\Resources.Designer.cs;Pilot\*.cs" />
-    <Compile Include="Forms\MainForm*.cs;Forms\MessageForm*.cs;Forms\ThemedForm.cs;Forms\ParameterForm*.cs;Forms\AboutForm*.cs;Forms\TextForm*.cs" />
+    <Compile Include="Forms\MainForm*.cs;Forms\MessageForm*.cs;Forms\ThemedForm.cs;Forms\EntraWindowOwners.cs;Forms\ParameterForm*.cs;Forms\AboutForm*.cs;Forms\TextForm*.cs" />
     <Compile Include="Controls\ListenerControl*.cs;Controls\DashboardControl.cs;Controls\Grouper.cs;Controls\NumericTextBox.cs;Controls\HeaderPanel*.cs;Controls\NativeMethods.cs" />
     <Compile Include="UIHelpers\Theming\*.cs;UIHelpers\ControlHelper.cs;UIHelpers\ColorContrast.cs;UIHelpers\CopyBodyButtonHelper.cs;UIHelpers\DictionaryPropertyDescriptor.cs;UIHelpers\DictionaryPropertyGridAdapter.cs;UIHelpers\NativeMethods.cs;UIHelpers\ListenerShutdownCoordinator.cs;UIHelpers\ScrollBarHelper.cs;UIHelpers\WaitCursorScope.cs" />
     <EmbeddedResource Remove="@(EmbeddedResource)" />

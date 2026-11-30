@@ -1,5 +1,7 @@
 using System;
 using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using ServiceBusExplorer.Helpers;
 
@@ -26,19 +28,60 @@ namespace ServiceBusExplorer.Forms
             grouperMessageText.PerformLayout();
         }
 
-        private async void btnSubmit_Click(object sender, EventArgs e)
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+        internal string SendDestination { get; set; }
+        private CancellationTokenSource sending;
+        private Task pendingSend = Task.CompletedTask;
+        private bool closeAfterSend;
+
+        private void btnSubmit_Click(object sender, EventArgs e)
         {
+            if (sending != null) { sending.Cancel(); return; }
             if (serviceBusHelper == null) return;
-            using var destination = new ParameterForm("Send message", new[] { "Queue or topic" }, new[] { "" });
+            using var destination = new ParameterForm("Send message", new[] { "Queue or topic" }, new[] { SendDestination ?? "" });
             if (destination.ShowDialog(this) != DialogResult.OK) return;
-            btnSubmit.Enabled = false;
+            pendingSend = SendMessageAsync(destination.ParameterValues[0]);
+        }
+
+        private async Task SendMessageAsync(string destination)
+        {
+            using var cancellation = new CancellationTokenSource();
+            sending = cancellation;
+            var label = btnSubmit.Text;
+            btnSubmit.Text = "Cancel send";
             try
             {
-                await serviceBusHelper.SendAsync(destination.ParameterValues[0], CreateMessageForSend());
-                writeToLog($"Sent message to {destination.ParameterValues[0]}.");
+                await serviceBusHelper.SendAsync(destination, CreateMessageForSend(), cancellation.Token);
+                writeToLog($"Sent message to {destination}.");
             }
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { writeToLog("Send canceled."); }
             catch (Exception ex) { HandleException(ex); }
-            finally { if (!IsDisposed) btnSubmit.Enabled = true; }
+            finally
+            {
+                sending = null;
+                if (!IsDisposed)
+                {
+                    btnSubmit.Text = label;
+                    if (closeAfterSend) BeginInvoke(new Action(Close));
+                }
+            }
+        }
+
+        internal Task CancelSendAsync()
+        {
+            sending?.Cancel();
+            return pendingSend;
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (sending != null)
+            {
+                closeAfterSend = true;
+                e.Cancel = true;
+                sending.Cancel();
+            }
+            base.OnFormClosing(e);
         }
 
         private void btnSave_Click(object sender, EventArgs e)

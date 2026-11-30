@@ -26,7 +26,20 @@ namespace ServiceBusExplorer.Forms
 
         public static MainForm SingletonMainForm => mainSingletonMainForm;
         public BodyType MessageBodyType => BodyType.String;
-        private string SelectedQueue => serviceBusTreeView.SelectedNode?.Tag as string;
+        private sealed class EntityTarget
+        {
+            internal EntityTarget(string name, string subscription = null, bool isTopic = false)
+            {
+                Name = name;
+                Subscription = subscription;
+                IsTopic = isTopic;
+            }
+
+            internal string Name { get; }
+            internal string Subscription { get; }
+            internal bool IsTopic { get; }
+        }
+        private EntityTarget SelectedTarget => serviceBusTreeView.SelectedNode?.Tag as EntityTarget;
 
         public MainForm(string argument, string value, string logMessage) : this(logMessage)
         {
@@ -38,7 +51,10 @@ namespace ServiceBusExplorer.Forms
         {
             ThemeManager.RegisterComponents(components);
             fileToolStripMenuItem.DropDownItems.Insert(0, new ToolStripMenuItem("Open message file...", null, OpenMessageFile_Click));
-            connectUsingEntraToolStripMenuItem.Visible = false;
+            EntraWindowOwners.Register(this, mainWindow: true);
+            connectUsingEntraToolStripMenuItem.Text = "Connect with Microsoft Entra ID";
+            connectUsingEntraToolStripMenuItem.DropDownItems.Add("Windows broker...", null, async (_, __) => await ConnectWithEntraAsync(false));
+            connectUsingEntraToolStripMenuItem.DropDownItems.Add("System browser...", null, async (_, __) => await ConnectWithEntraAsync(true));
             savedConnectionsToolStripMenuItem.Visible = false;
             logOutFromEntraToolStripMenuItem.Visible = false;
             optionsToolStripMenuItem.Visible = false;
@@ -46,6 +62,7 @@ namespace ServiceBusExplorer.Forms
             actionsToolStripMenuItem.DropDownItems.Clear();
             actionsToolStripMenuItem.DropDownItems.Add("Open message editor", null, sendMessage_Click);
             actionsToolStripMenuItem.DropDownItems.Add("Open queue listener", null, createEntityListenerMenuItem_Click);
+            RegisterMessagingActions();
             RegisterServiceEditorActions();
             try
             {
@@ -61,9 +78,10 @@ namespace ServiceBusExplorer.Forms
             queueContextMenuStrip.Items.Add("Peek message", null, async (_, __) => await PeekMessageAsync());
             queueContextMenuStrip.Items.Add("Send message", null, sendMessage_Click);
             queueContextMenuStrip.Items.Add("Create listener", null, createEntityListenerMenuItem_Click);
+            AddReceiveActions(queueContextMenuStrip.Items);
             serviceBusTreeView.NodeMouseDoubleClick += async (_, e) =>
             {
-                if (e.Node.Tag is string) await PeekMessageAsync();
+                if (e.Node.Tag is EntityTarget { IsTopic: false }) await PeekMessageAsync();
             };
             dashboardControl.OnRefreshRequested = RefreshQueuesAsync;
             dashboardControl.OnRowDoubleClicked = (name, type) =>
@@ -73,7 +91,7 @@ namespace ServiceBusExplorer.Forms
             };
             toolStripStatusLabel.Text = ".NET 11 pilot";
             WriteToLog(logMessage);
-            WriteToLog("Use File > Connect to browse queues. Event Hubs, Relay, other administration and legacy add-ins are available in the Framework application.");
+            WriteToLog("Use File > Connect to browse messages. WCF Relay, Event Hubs administration and legacy message add-ins are available in the Framework application.");
         }
 
         partial void RegisterServiceEditorActions();
@@ -146,6 +164,11 @@ namespace ServiceBusExplorer.Forms
 
         private bool HasOpenConnectionWindows()
         {
+            if (activeAction != null)
+            {
+                WriteToLog("Finish or cancel the active operation before switching connections.");
+                return true;
+            }
             if (OwnedForms.Length == 0) return false;
             WriteToLog("Close the open message or listener windows before switching connections.");
             return true;
@@ -154,20 +177,29 @@ namespace ServiceBusExplorer.Forms
         private async Task SwitchConnectionAsync(Func<DesktopServiceBusConnection> createConnection,
             Func<DesktopServiceBusConnection, CancellationToken, Task<IReadOnlyList<string>>> discoverQueues)
         {
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            connectionAttempt = attempt;
             DesktopServiceBusConnection release = null;
             try
             {
                 var candidate = release = createConnection();
-                var names = await discoverQueues(candidate, lifetime.Token);
+                var names = await discoverQueues(candidate, attempt.Token);
                 // Discovery yields the UI thread. A peek, editor or listener can open on the old connection.
-                if (closing || HasOpenConnectionWindows()) return;
+                if (attempt.IsCancellationRequested || closing || HasOpenConnectionWindows()) return;
                 release = connection;
                 connection = candidate;
+                topics.Clear();
+                subscriptions.Clear();
                 ShowQueueTree(names);
-                await RefreshDashboardAsync();
+                await RefreshTopicsAsync(candidate);
+                if (candidate.EntityScope == null) await RefreshDashboardAsync();
             }
             catch (Exception ex) { if (!closing) HandleException(ex); }
-            finally { if (release != null) await release.DisposeAsync(); }
+            finally
+            {
+                connectionAttempt = null;
+                if (release != null) await release.DisposeAsync();
+            }
         }
 
         private void ShowQueueTree(IEnumerable<string> names)
@@ -186,9 +218,10 @@ namespace ServiceBusExplorer.Forms
             {
                 serviceBusTreeView.Nodes.Clear();
                 var root = serviceBusTreeView.Nodes.Add(connection.FullyQualifiedNamespace);
-                var group = root.Nodes.Add("Queues");
+                var group = root.Nodes.Add(connection.EntityScope == null ? "Queues" : "Scoped entity");
                 foreach (string queue in queues.Where(name => name.Contains(filterTreeViewTextBox.Text, StringComparison.OrdinalIgnoreCase)))
-                    group.Nodes.Add(new TreeNode(queue) { Name = queue, Tag = queue, ContextMenuStrip = queueContextMenuStrip });
+                    group.Nodes.Add(new TreeNode(queue) { Name = queue, Tag = new EntityTarget(queue), ContextMenuStrip = queueContextMenuStrip });
+                AddTopicNodes(root);
                 root.ExpandAll();
                 dashboardControl.ApplyFilter(filterTreeViewTextBox.Text);
             }
@@ -214,7 +247,13 @@ namespace ServiceBusExplorer.Forms
             try
             {
                 var names = await current.GetQueuesAsync(lifetime.Token);
-                if (!closing && current == connection) { ShowQueueTree(names); await RefreshDashboardAsync(); }
+                if (!closing && current == connection)
+                {
+                    subscriptions.Clear();
+                    ShowQueueTree(names);
+                    await RefreshTopicsAsync(current);
+                    if (current.EntityScope == null) await RefreshDashboardAsync();
+                }
             }
             catch (Exception ex) { if (!closing) HandleException(ex); }
         }
@@ -226,13 +265,13 @@ namespace ServiceBusExplorer.Forms
         private async Task PeekMessageAsync()
         {
             var current = connection;
-            var queue = SelectedQueue;
-            if (current == null || queue == null) return;
+            var target = SelectedTarget;
+            if (current == null || target == null || target.IsTopic) return;
             try
             {
-                var messages = await current.PeekMessagesAsync(queue, 1, lifetime.Token);
+                var messages = await current.PeekMessagesAsync(target.Name, target.Subscription, 1, lifetime.Token);
                 if (closing || current != connection) return;
-                if (messages.Count == 0) WriteToLog($"Queue {queue} has no messages to peek.");
+                if (messages.Count == 0) WriteToLog("The selected entity has no messages to peek.");
                 else new MessageForm(messages[0], current, WriteToLog).Show(this);
             }
             catch (Exception ex) { if (!closing) HandleException(ex); }
@@ -241,16 +280,20 @@ namespace ServiceBusExplorer.Forms
         private void sendMessage_Click(object sender, EventArgs e)
         {
             if (closing) return;
-            new MessageForm(new DesktopMessage(new ServiceBusMessage("")), connection, WriteToLog).Show(this);
+            var editor = new MessageForm(new DesktopMessage(new ServiceBusMessage("")), connection, WriteToLog);
+            editor.SendDestination = SelectedTarget?.Name;
+            editor.Show(this);
         }
 
         private void createEntityListenerMenuItem_Click(object sender, EventArgs e)
         {
             if (closing) return;
-            var queue = SelectedQueue;
+            var selected = SelectedTarget;
+            var queue = selected is { Subscription: null, IsTopic: false } ? selected.Name : null;
             if (connection != null && queue == null) { WriteToLog("Select a queue to open its listener."); return; }
             var listener = new ListenerControl(WriteToLog, null, null, connection, queue) { Dock = DockStyle.Fill };
             var window = new ThemedForm { Text = queue == null ? "Queue Listener" : $"Listener for queue {queue}", Icon = Icon, ClientSize = listener.Size };
+            EntraWindowOwners.Register(window);
             window.Controls.Add(listener);
             window.Show(this);
         }
@@ -265,6 +308,8 @@ namespace ServiceBusExplorer.Forms
             try
             {
                 await pendingConnectionChange;
+                await runningAction;
+                await Task.WhenAll(OwnedForms.OfType<MessageForm>().Select(form => form.CancelSendAsync()));
                 await ListenerShutdownCoordinator.Shared.StopAndPersistAsync(() => { }, HandleException);
                 if (connection != null) await connection.DisposeAsync();
                 connection = null;
