@@ -1,11 +1,14 @@
-﻿<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+<Project Sdk="Microsoft.NET.Sdk">
 	<PropertyGroup>
 		<!--<Platform Condition=" '$(Platform)' == '' ">x86</Platform>-->
 		<UseWindowsForms>true</UseWindowsForms>
+		<AssemblyName>ServiceBusExplorer</AssemblyName>
+		<RootNamespace>ServiceBusExplorer</RootNamespace>
 		<ProductVersion>8.0.30703</ProductVersion>
 		<ProjectGuid>{32754F39-E353-4607-94FE-B9B9ACFD58EF}</ProjectGuid>
 		<OutputType>WinExe</OutputType>
-		<TargetFramework>net472</TargetFramework>
+		<TargetFramework Condition="'$(IsDesktopPilot)' != 'true'">net472</TargetFramework>
+		<TargetFramework Condition="'$(IsDesktopPilot)' == 'true'">net11.0-windows</TargetFramework>
 		<!-- Broker native assets must not implicitly change the application to x86 on Windows. -->
 		<PlatformTarget>AnyCPU</PlatformTarget>
 		<ForceDesignerDPIUnaware>true</ForceDesignerDPIUnaware>
@@ -33,9 +36,9 @@
 		<Product>Service Bus Explorer</Product>
 		<Description>The Service Bus Explorer allows users to connect to a Service Bus namespace and administer messaging entities in an easy manner. The tool provides advanced features like import/export functionality or the ability to test topic, queues, subscriptions, relay services, notification hubs and events hubs.</Description>
 		<Copyright>Copyright 2017 Paolo Salvatori</Copyright>
-		<OutputPath>bin\$(Configuration)\</OutputPath>
-		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+		<OutputPath Condition="'$(IsDesktopPilot)' != 'true'">bin\$(Configuration)\</OutputPath>
+		<AppendTargetFrameworkToOutputPath Condition="'$(IsDesktopPilot)' != 'true'">false</AppendTargetFrameworkToOutputPath>
+		<AppendRuntimeIdentifierToOutputPath Condition="'$(IsDesktopPilot)' != 'true'">false</AppendRuntimeIdentifierToOutputPath>
 		<Authors>Paolo Salvatori</Authors>
 		<PackageIconUrl></PackageIconUrl>
 		<PackageId>servicebusexplorer</PackageId>
@@ -81,6 +84,8 @@
 		<Reference Include="FastColoredTextBox">
 			<HintPath>Libraries\FastColoredTextBox.dll</HintPath>
 		</Reference>
+	</ItemGroup>
+	<ItemGroup Condition="'$(IsDesktopPilot)' != 'true'">
 		<Reference Include="System.configuration" />
 		<Reference Include="System.Data.Services.Client" />
 		<Reference Include="System.Design" />
@@ -553,12 +558,13 @@
 	</ItemGroup>
 	<ItemGroup>
 		<PackageReference Include="CommandLineParser" />
+		<PackageReference Include="WinForms.DataVisualization" Condition="'$(IsDesktopPilot)' == 'true'" />
 		<PackageReference Include="Microsoft.Azure.NotificationHubs" />
-		<PackageReference Include="Microsoft.Azure.Services.AppAuthentication" />
-		<PackageReference Include="Microsoft.CSharp" />
+		<PackageReference Include="Microsoft.Azure.Services.AppAuthentication" Condition="'$(IsDesktopPilot)' != 'true'" />
+		<PackageReference Include="Microsoft.CSharp" Condition="'$(IsDesktopPilot)' != 'true'" />
 		<PackageReference Include="Newtonsoft.Json" />
-		<PackageReference Include="System.Resources.Extensions" />
-		<PackageReference Include="WindowsAzure.ServiceBus" />
+		<PackageReference Include="System.Resources.Extensions" Condition="'$(IsDesktopPilot)' != 'true'" />
+		<PackageReference Include="WindowsAzure.ServiceBus" Condition="'$(IsDesktopPilot)' != 'true'" />
 	</ItemGroup>
 	<ItemGroup>
 		<Content Include="Icons\Add.ico" />
@@ -652,15 +658,18 @@
 		<None Include="Images\MicrosoftAzureWhiteLogo.png" />
 	</ItemGroup>
 	<ItemGroup>
-		<ProjectReference Include="..\Common\Common.csproj" />
+		<ProjectReference Include="..\Common\Common.csproj" Condition="'$(IsDesktopPilot)' != 'true'" />
+		<ProjectReference Include="..\Common\Common.Pilot.csproj" Condition="'$(IsDesktopPilot)' == 'true'" />
 		<ProjectReference Include="..\EventGridExplorerLibrary\EventGridExplorerLibrary.csproj" />
 		<ProjectReference Include="..\EventHubs\EventHubs.csproj" />
-		<ProjectReference Include="..\NotificationHubs\NotificationHubs.csproj" />
+		<ProjectReference Include="..\NotificationHubs\NotificationHubs.csproj" Condition="'$(IsDesktopPilot)' != 'true'" />
+		<ProjectReference Include="..\NotificationHubs\NotificationHubs.Pilot.csproj" Condition="'$(IsDesktopPilot)' == 'true'" />
 		<ProjectReference Include="..\Relay\Relay.csproj" />
 		<ProjectReference Include="..\ServiceBus\ServiceBus.csproj" />
 		<ProjectReference Include="..\Utilities\Utilities.csproj" />
 	</ItemGroup>
 	<ItemGroup>
+		<Compile Remove="Pilot\**\*.cs" Condition="'$(IsDesktopPilot)' != 'true'" />
 		<Compile Remove="Helpers\ConnectionStringHelper.cs" />
 		<Compile Remove="Controls\Windows\HeaderPanel.cs" />
 		<Compile Remove="Controls\Windows\HeaderPanel.Designer.cs" />

@@ -1,0 +1,4 @@
+<Project>
+  <Import Project="ServiceBusExplorer.csproj" />
+  <Import Project="Pilot\Compile.props" Condition="Exists('Pilot\Compile.props')" />
+</Project>
