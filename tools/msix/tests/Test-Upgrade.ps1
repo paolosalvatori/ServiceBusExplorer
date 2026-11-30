@@ -49,6 +49,18 @@ try {
         $outcome = Get-Content -Raw $result
         if ($outcome -ne 'pass') { throw $outcome }
     }
+
+    $exe = Join-Path $app.InstallLocation 'ServiceBusExplorer.exe'
+    Start-Process explorer.exe "shell:AppsFolder\$($app.PackageFamilyName)!ServiceBusExplorer"
+    foreach ($attempt in 1..45) {
+        $window = Get-Process -Name ServiceBusExplorer -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq $exe -and $_.MainWindowTitle -like '*Service Bus Explorer*' } |
+            Select-Object -First 1
+        if ($window) { break }
+        Start-Sleep -Seconds 1
+    }
+    if (!$window) { throw 'The installed Start menu entry did not open the Service Bus Explorer window.' }
+    [void]$window.CloseMainWindow()
 } finally {
     Get-AppxPackage -Name PaoloSalvatori.ServiceBusExplorer | Where-Object Publisher -eq $subject | Remove-AppxPackage
     if (Test-Path "Cert:\LocalMachine\TrustedPeople\$($certificate.Thumbprint)") {

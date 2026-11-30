@@ -14,6 +14,8 @@ Push the version tag and wait for **Handle tag**. Signing, timestamping and sign
 
 Users who install through the feed check `releases/latest/download/ServiceBusExplorer.appinstaller` on launch. Its package URL points to the specific release tag. The MSIX alone supports manual upgrades. [Microsoft App Installer documentation](https://learn.microsoft.com/windows/msix/app-installer/app-installer-file-overview)
 
+For an organization-specific installer with custom inspectors or generators, put the trusted DLLs beside `ServiceBusExplorer.exe` in a copy of the Release output and register their types in that copy's `ServiceBusExplorer.exe.config`. Pass the copy as `-PayloadDirectory` to `New-Installer.ps1`, sign the resulting package with your organization's identity and distribute it from your own release feed. Include the add-ins in each subsequent package. Users who install upstream binaries can use the ZIP for editable add-ins.
+
 ## Test an upgrade
 
 On a fresh, disposable Windows desktop or runner with the Windows SDK, build the application in Release mode. In an elevated Windows PowerShell session run the following from the repository root. Supply a new results directory. The test trusts a temporary certificate for the test machine, installs two package versions, and checks a saved namespace and checkpoint through the application's configuration helpers. It removes the test installation and certificate on exit.
