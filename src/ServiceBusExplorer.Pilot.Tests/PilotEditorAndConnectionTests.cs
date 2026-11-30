@@ -15,7 +15,7 @@ namespace ServiceBusExplorer.Pilot.Tests;
 public sealed class PilotEditorAndConnectionTests
 {
     [Fact]
-    public Task EditingBodyPreservesAnUnchangedDateTimeOffsetApplicationProperty() => OnDesktopThread(() =>
+    public Task EditingBodyPreservesAnUnchangedDateTimeOffsetApplicationProperty() => DesktopTestThread.Run(() =>
     {
         var original = new DesktopMessage(new ServiceBusMessage("first"));
         var timestamp = new DateTimeOffset(2025, 10, 30, 8, 15, 0, TimeSpan.Zero);
