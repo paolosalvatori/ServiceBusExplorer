@@ -3,6 +3,7 @@
     <!-- Build the desktop scope explicitly. Legacy WCF clients and add-ins belong to Common.csproj. -->
     <Compile Remove="@(Compile)" />
     <Compile Include="Pilot\*.cs" />
+    <Compile Include="Helpers\WcfReplayEnvelope.cs" />
     <Compile Include="Helpers\SessionBrowser.cs;Helpers\SessionInfo.cs;Helpers\EntraCredentialFactory.cs" />
     <Compile Include="Helpers\EventHubCheckpointIdentity.cs;Helpers\EventHubCheckpointBatch.cs;Helpers\EventProcessorCheckpointHelper.cs;Helpers\EventProcessorCheckpointInfo.cs" />
     <Compile Include="Entities\*.cs" />

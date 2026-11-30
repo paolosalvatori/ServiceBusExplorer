@@ -19,11 +19,13 @@ namespace ServiceBusExplorer.Helpers
         private readonly ServiceBusClient client;
         private readonly ServiceBusAdministrationClient administration;
         private readonly string entityScope;
+        private readonly Uri namespaceEndpoint;
 
         public DesktopServiceBusConnection(string connectionString)
         {
             var properties = ServiceBusConnectionStringProperties.Parse(connectionString);
             entityScope = properties.EntityPath;
+            namespaceEndpoint = properties.Endpoint;
             var helper = new ServiceBusHelper2(null) { ConnectionString = connectionString };
             administration = CreateAdministrationClient(properties, helper);
             client = helper.CreateServiceBusClient();
@@ -32,6 +34,7 @@ namespace ServiceBusExplorer.Helpers
         public DesktopServiceBusConnection(string fullyQualifiedNamespace, TokenCredential credential)
         {
             ArgumentNullException.ThrowIfNull(credential);
+            namespaceEndpoint = new UriBuilder("sb", fullyQualifiedNamespace).Uri;
             var helper = new ServiceBusHelper2(null)
             {
                 FullyQualifiedNamespace = fullyQualifiedNamespace,
@@ -120,10 +123,21 @@ namespace ServiceBusExplorer.Helpers
 
         public async Task SendAsync(string entity, DesktopMessage message, CancellationToken cancellationToken = default)
         {
+            var outbound = PrepareForSend(entity, message);
+            await using var sender = client.CreateSender(entity);
+            await sender.SendMessageAsync(outbound, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal ServiceBusMessage PrepareForSend(string entity, DesktopMessage message)
+        {
             ArgumentNullException.ThrowIfNull(message);
             EnsureEntityScope(entity);
-            await using var sender = client.CreateSender(entity);
-            await sender.SendMessageAsync(message.ToServiceBusMessage(), cancellationToken).ConfigureAwait(false);
+            var outbound = message.CopyForSend().ToServiceBusMessage();
+            WcfReplayEnvelope.Retarget(outbound, () => new UriBuilder("sb", namespaceEndpoint.Host)
+            {
+                Path = namespaceEndpoint.AbsolutePath.TrimEnd('/') + "/" + entity
+            }.Uri);
+            return outbound;
         }
 
         public ServiceBusProcessor CreateProcessor(string queue, ServiceBusProcessorOptions options)

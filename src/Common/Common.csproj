@@ -27,11 +27,13 @@
 
     <PackageReference Include="Azure.Identity.Broker" />
 
+    <PackageReference Include="System.ServiceModel.Primitives" Condition="'$(IsDesktopPilot)' == 'true'" />
     <PackageReference Include="WindowsAzure.ServiceBus" Condition="'$(IsDesktopPilot)' != 'true'" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Pilot\**\*.cs" Condition="'$(IsDesktopPilot)' != 'true'" />
     <InternalsVisibleTo Include="ServiceBusExplorer.Tests" />
+    <InternalsVisibleTo Include="ServiceBusExplorer.Pilot.Tests" Condition="'$(IsDesktopPilot)' == 'true'" />
   </ItemGroup>
   <ItemGroup Condition="'$(IsDesktopPilot)' != 'true'">
     <Reference Include="System.Configuration" />
