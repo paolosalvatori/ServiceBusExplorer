@@ -71,6 +71,37 @@ public sealed class PilotEditorAndConnectionTests
         });
 
     [Fact]
+    public Task EditorAndCustomPropertyGridFillTheirGroupsAfterMovingBothSplitters() =>
+        OnDesktopThread(() =>
+        {
+            using var form = new MessageForm(new DesktopMessage(new ServiceBusMessage("A")), null, (_, _) => { });
+            form.Show();
+            var editor = Assert.Single(form.Controls.Find("txtMessageText", true));
+            var grid = Assert.Single(form.Controls.Find("propertiesDataGridView", true));
+            var legend = Assert.Single(form.Controls.Find("legend", true));
+            var autoindent = Assert.Single(form.Controls.Find("chkAutoindent", true));
+            var horizontal = Assert.IsType<SplitContainer>(Assert.Single(form.Controls.Find("messageListTextPropertiesSplitContainer", true)));
+            var vertical = Assert.IsType<SplitContainer>(Assert.Single(form.Controls.Find("messagesSplitContainer", true)));
+
+            void CheckLayout()
+            {
+                Assert.Equal(editor.Parent.DisplayRectangle, editor.Bounds);
+                Assert.Equal(grid.Parent.DisplayRectangle.Left, grid.Left);
+                Assert.Equal(grid.Parent.DisplayRectangle.Right, grid.Right);
+                Assert.Equal(grid.Parent.DisplayRectangle.Top, grid.Top);
+                Assert.Equal(legend.Top, grid.Bottom);
+                Assert.Equal(editor.Parent.ClientSize.Width - form.LogicalToDeviceUnits(32), autoindent.Right);
+            }
+
+            CheckLayout();
+            form.Width += 165;
+            vertical.SplitterDistance += 80;
+            horizontal.SplitterDistance -= 45;
+            CheckLayout();
+            return Task.CompletedTask;
+        });
+
+    [Fact]
     public Task OpeningAnEditorDuringDiscoveryKeepsItsConnectionAliveAndDisposesTheCandidate() =>
         OnDesktopThread(async () =>
         {

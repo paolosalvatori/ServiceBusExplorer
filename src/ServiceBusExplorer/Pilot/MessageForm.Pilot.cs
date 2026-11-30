@@ -7,6 +7,25 @@ namespace ServiceBusExplorer.Forms
 {
     public partial class MessageForm
     {
+        private void ConfigureEditorLayout()
+        {
+            // Dock to the final splitter panels. Anchoring these children records provisional
+            // distances while the nested split containers are still being scaled.
+            grouperMessageText.Padding = new Padding(LogicalToDeviceUnits(16), LogicalToDeviceUnits(32),
+                LogicalToDeviceUnits(18), LogicalToDeviceUnits(17));
+            txtMessageText.Dock = DockStyle.Fill;
+
+            grouperMessageCustomProperties.Padding = new Padding(LogicalToDeviceUnits(16), LogicalToDeviceUnits(32),
+                LogicalToDeviceUnits(14), 0);
+            propertiesDataGridView.Dock = DockStyle.Fill;
+            propertiesDataGridView.BringToFront(); // Reserve the bottom-docked legend before filling the panel.
+
+            chkAutoindent.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+            grouperMessageText.Layout += (sender, args) =>
+                chkAutoindent.Left = grouperMessageText.ClientSize.Width - LogicalToDeviceUnits(32) - chkAutoindent.Width;
+            grouperMessageText.PerformLayout();
+        }
+
         private async void btnSubmit_Click(object sender, EventArgs e)
         {
             if (serviceBusHelper == null) return;

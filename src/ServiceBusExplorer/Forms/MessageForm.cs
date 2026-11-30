@@ -242,6 +242,7 @@ namespace ServiceBusExplorer.Forms
             }
         }
 #else
+            ConfigureEditorLayout();
             cboSenderInspector.Enabled = false;
             chkRemove.Visible = false;
             btnSubmit.Enabled = serviceBusHelper != null;
