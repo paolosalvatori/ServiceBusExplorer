@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Azure.Messaging.ServiceBus;
+using ServiceBusExplorer.Common.Helpers;
 using ServiceBusExplorer.Controls;
 using ServiceBusExplorer.Enums;
 using ServiceBusExplorer.Helpers;
@@ -36,6 +37,7 @@ namespace ServiceBusExplorer.Forms
         public MainForm(string logMessage) : this()
         {
             ThemeManager.RegisterComponents(components);
+            fileToolStripMenuItem.DropDownItems.Insert(0, new ToolStripMenuItem("Open message file...", null, OpenMessageFile_Click));
             connectUsingEntraToolStripMenuItem.Visible = false;
             savedConnectionsToolStripMenuItem.Visible = false;
             logOutFromEntraToolStripMenuItem.Visible = false;
@@ -44,9 +46,16 @@ namespace ServiceBusExplorer.Forms
             actionsToolStripMenuItem.DropDownItems.Clear();
             actionsToolStripMenuItem.DropDownItems.Add("Open message editor", null, sendMessage_Click);
             actionsToolStripMenuItem.DropDownItems.Add("Open queue listener", null, createEntityListenerMenuItem_Click);
+            RegisterServiceEditorActions();
+            try
+            {
+                var settings = ConfigurationHelper.GetMainProperties(TwoFilesConfiguration.GetCurrentConfigFileUse(), new MainSettings(), WriteToLog);
+                ThemeManager.SetThemeMode(settings.ThemeMode);
+            }
+            catch (Exception ex) { HandleException(ex); }
             var theme = new ToolStripMenuItem("Theme");
             foreach (ThemeMode mode in Enum.GetValues(typeof(ThemeMode)))
-                theme.DropDownItems.Add(mode.ToString(), null, (_, __) => ThemeManager.SetThemeMode(mode));
+                theme.DropDownItems.Add(mode.ToString(), null, (_, __) => SaveThemeMode(mode));
             viewToolStripMenuItem.DropDownItems.Add(theme);
             queueContextMenuStrip.Items.Clear();
             queueContextMenuStrip.Items.Add("Peek message", null, async (_, __) => await PeekMessageAsync());
@@ -65,6 +74,38 @@ namespace ServiceBusExplorer.Forms
             toolStripStatusLabel.Text = ".NET 11 pilot";
             WriteToLog(logMessage);
             WriteToLog("Use File > Connect to browse queues. Event Hubs, Relay, other administration and legacy add-ins are available in the Framework application.");
+        }
+
+        partial void RegisterServiceEditorActions();
+
+        private void SaveThemeMode(ThemeMode mode)
+        {
+            try
+            {
+                var settings = TwoFilesConfiguration.Create(TwoFilesConfiguration.GetCurrentConfigFileUse());
+                settings.SetValue(ConfigurationParameters.ThemeMode, mode.ToString());
+                settings.Save();
+                ThemeManager.SetThemeMode(mode);
+            }
+            catch (Exception ex) { HandleException(ex); }
+        }
+
+        private void OpenMessageFile_Click(object sender, EventArgs e)
+        {
+            using var dialog = new OpenFileDialog
+            {
+                Title = "Open message file",
+                Filter = "Message files (*.json;*.amqp)|*.json;*.amqp",
+                CheckFileExists = true
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                var messages = DesktopMessageFile.Load(dialog.FileName);
+                foreach (var message in messages)
+                    new MessageForm(message, connection, WriteToLog).Show(this);
+            }
+            catch (Exception ex) { HandleException(ex); }
         }
 
         public void WriteToLog(string message, bool async = true)

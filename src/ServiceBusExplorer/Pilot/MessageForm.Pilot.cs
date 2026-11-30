@@ -41,7 +41,23 @@ namespace ServiceBusExplorer.Forms
             finally { if (!IsDisposed) btnSubmit.Enabled = true; }
         }
 
-        internal DesktopMessage CreateMessageForSend()
+        private void btnSave_Click(object sender, EventArgs e)
+        {
+            saveFileDialog.Title = SaveAsTitle;
+            saveFileDialog.Filter = "Framework JSON template (*.json)|*.json|AMQP wire message (*.amqp)|*.amqp";
+            saveFileDialog.DefaultExt = "json";
+            saveFileDialog.FileName = System.IO.Path.GetFileNameWithoutExtension(CreateFileName());
+            if (saveFileDialog.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                DesktopMessageFile.Save(saveFileDialog.FileName, CreateEditedMessage(false));
+            }
+            catch (Exception ex) { HandleException(ex); }
+        }
+
+        internal DesktopMessage CreateMessageForSend() => CreateEditedMessage(chkNewMessageId.Checked);
+
+        private DesktopMessage CreateEditedMessage(bool generateMessageId)
         {
             bindingSource.EndEdit();
             var outgoing = brokeredMessage.CopyForSend();
@@ -55,7 +71,7 @@ namespace ServiceBusExplorer.Forms
                     TypeDescriptor.GetConverter(type).ConvertFromString(property.ValueAsString));
             }
             if (txtMessageText.Text != initialMessageText) outgoing.BodyText = txtMessageText.Text;
-            if (chkNewMessageId.Checked) outgoing.MessageId = Guid.NewGuid().ToString();
+            if (generateMessageId) outgoing.MessageId = Guid.NewGuid().ToString();
             return outgoing;
         }
     }

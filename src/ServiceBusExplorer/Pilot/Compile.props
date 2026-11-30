@@ -11,4 +11,5 @@
     <EmbeddedResource Remove="@(EmbeddedResource)" />
     <EmbeddedResource Include="Forms\MainForm.resx;Forms\MessageForm.resx;Forms\TextForm.resx;Forms\ParameterForm.resx;Forms\AboutForm.resx;Controls\ListenerControl.resx;Controls\Grouper.resx;Controls\HeaderPanel.resx;Properties\Resources.resx;ServiceBusExplorerResources.resx" />
   </ItemGroup>
+  <Import Project="ServiceEditors.props" Condition="Exists('$(MSBuildThisFileDirectory)ServiceEditors.props')" />
 </Project>

@@ -1,4 +1,4 @@
-﻿#if NETFRAMEWORK
+#if NETFRAMEWORK
 using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
 using TopicDescription = ServiceBusExplorer.Helpers.TopicInfo;
 using SubscriptionDescription = ServiceBusExplorer.Helpers.SubscriptionInfo;
@@ -696,6 +696,7 @@ namespace ServiceBusExplorer.Forms
                                      cboSenderInspector.Size.Height + 1);
         }
 
+#if NETFRAMEWORK
         private void btnSave_Click(object sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(txtMessageText.Text))
@@ -721,6 +722,7 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
+#endif
         private string CreateFileName()
         {
             return string.Format(MessageFileFormat,
