@@ -21,23 +21,38 @@ namespace ServiceBusExplorer.Helpers
         private readonly string entityScope;
         private readonly Uri namespaceEndpoint;
 
-        public DesktopServiceBusConnection(string connectionString)
+        public DesktopServiceBusConnection(string connectionString) : this(connectionString, ServiceBusTransportType.AmqpTcp) { }
+
+        public DesktopServiceBusConnection(string connectionString, ServiceBusTransportType transportType)
         {
             var properties = ServiceBusConnectionStringProperties.Parse(connectionString);
             entityScope = properties.EntityPath;
             namespaceEndpoint = properties.Endpoint;
-            var helper = new ServiceBusHelper2(null) { ConnectionString = connectionString };
+            var helper = new ServiceBusHelper2(null) { ConnectionString = connectionString, TransportType = transportType };
             administration = CreateAdministrationClient(properties, helper);
             client = helper.CreateServiceBusClient();
         }
 
         public DesktopServiceBusConnection(string fullyQualifiedNamespace, TokenCredential credential)
+            : this(fullyQualifiedNamespace, credential, null, ServiceBusTransportType.AmqpTcp) { }
+
+        public DesktopServiceBusConnection(string fullyQualifiedNamespace, TokenCredential credential,
+            string entityScope = null, ServiceBusTransportType transportType = ServiceBusTransportType.AmqpTcp)
         {
             ArgumentNullException.ThrowIfNull(credential);
             namespaceEndpoint = new UriBuilder("sb", fullyQualifiedNamespace).Uri;
+            if (entityScope != null)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(entityScope);
+                if (entityScope.Split('/').Any(part => part.Length == 0 || part == "." || part == "..") ||
+                    entityScope.IndexOfAny(new[] { '\\', '#', '?', '%' }) >= 0 || entityScope.Contains("://"))
+                    throw new ArgumentException("Expected a relative Service Bus entity path.", nameof(entityScope));
+            }
+            this.entityScope = entityScope;
             var helper = new ServiceBusHelper2(null)
             {
                 FullyQualifiedNamespace = fullyQualifiedNamespace,
+                TransportType = transportType,
                 EntraTokenCredential = credential
             };
             client = helper.CreateServiceBusClient();
@@ -46,6 +61,7 @@ namespace ServiceBusExplorer.Helpers
 
         public string FullyQualifiedNamespace => client.FullyQualifiedNamespace;
         public string EntityScope => entityScope;
+        public ServiceBusTransportType TransportType => client.TransportType;
 
         public async Task<IReadOnlyList<string>> GetQueuesAsync(CancellationToken cancellationToken = default)
         {
