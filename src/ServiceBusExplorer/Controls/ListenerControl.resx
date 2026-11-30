@@ -140,22 +140,22 @@
         GylDNFJ5pRq3wZiDMnBgaL+OAJLrR+s7J44AqrE4P0yv/AVBrZhAcjBNegAAAABJRU5ErkJggg==
 </value>
   </data>
-  <data name="txtMessageText.CollapseMarkerForeColor" type="System.Drawing.Color, System.Drawing">
+  <data name="txtMessageText.CollapseMarkerForeColor" type="System.Drawing.Color, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>Silver</value>
   </data>
-  <data name="txtMessageText.CollapseMarkerBackColor" type="System.Drawing.Color, System.Drawing">
+  <data name="txtMessageText.CollapseMarkerBackColor" type="System.Drawing.Color, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>White</value>
   </data>
-  <data name="txtMessageText.CollapseMarkerBorderColor" type="System.Drawing.Color, System.Drawing">
+  <data name="txtMessageText.CollapseMarkerBorderColor" type="System.Drawing.Color, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>Silver</value>
   </data>
-  <data name="txtMessageText.ExpandMarkerForeColor" type="System.Drawing.Color, System.Drawing">
+  <data name="txtMessageText.ExpandMarkerForeColor" type="System.Drawing.Color, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>Red</value>
   </data>
-  <data name="txtMessageText.ExpandMarkerBackColor" type="System.Drawing.Color, System.Drawing">
+  <data name="txtMessageText.ExpandMarkerBackColor" type="System.Drawing.Color, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>White</value>
   </data>
-  <data name="txtMessageText.ExpandMarkerBorderColor" type="System.Drawing.Color, System.Drawing">
+  <data name="txtMessageText.ExpandMarkerBorderColor" type="System.Drawing.Color, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
     <value>Silver</value>
   </data>
   <metadata name="messagesContextMenuStrip.TrayLocation" type="System.Drawing.Point, System.Drawing, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
