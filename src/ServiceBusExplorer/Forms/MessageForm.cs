@@ -188,7 +188,11 @@ namespace ServiceBusExplorer.Forms
             // Create the Type column
             var comboBoxColumn = new DataGridViewComboBoxColumn
             {
+#if NETFRAMEWORK
                 DataSource = Types,
+#else
+                DataSource = Types.Concat(brokeredMessage.Properties.Values.Select(GetShortValueTypeName)).Distinct().ToList(),
+#endif
                 DataPropertyName = PropertyType,
                 Name = PropertyType,
                 Width = 90,

@@ -108,6 +108,13 @@ namespace ServiceBusExplorer.Forms
             foreach (MessagePropertyInfo property in bindingSource.List)
             {
                 if (string.IsNullOrWhiteSpace(property.Key)) continue;
+                if (brokeredMessage.Properties.TryGetValue(property.Key, out var original) &&
+                    property.Type == GetShortValueTypeName(original) && Equals(property.Value, original))
+                {
+                    // Preserve AMQP types outside the list of editable CLR conversions.
+                    outgoing.Properties.Add(property.Key, original);
+                    continue;
+                }
                 if (!Types.Contains(property.Type)) throw new FormatException($"Unknown property type for {property.Key}.");
                 var type = Type.GetType("System." + property.Type, throwOnError: true);
                 outgoing.Properties.Add(property.Key, type.IsInstanceOfType(property.Value) ? property.Value :

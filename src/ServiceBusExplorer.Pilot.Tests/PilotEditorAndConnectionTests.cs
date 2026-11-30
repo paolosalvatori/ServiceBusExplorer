@@ -14,6 +14,20 @@ namespace ServiceBusExplorer.Pilot.Tests;
 
 public sealed class PilotEditorAndConnectionTests
 {
+    [Fact]
+    public Task EditingBodyPreservesAnUnchangedDateTimeOffsetApplicationProperty() => OnDesktopThread(() =>
+    {
+        var original = new DesktopMessage(new ServiceBusMessage("first"));
+        var timestamp = new DateTimeOffset(2025, 10, 30, 8, 15, 0, TimeSpan.Zero);
+        original.Properties["when"] = timestamp;
+        using var editor = new MessageForm(original, null, (_, _) => { });
+        Assert.Single(editor.Controls.Find("txtMessageText", true)).Text = "second";
+        var outgoing = editor.CreateMessageForSend();
+        Assert.Equal(timestamp, Assert.IsType<DateTimeOffset>(outgoing.Properties["when"]));
+        Assert.Equal("first", original.BodyText);
+        return Task.CompletedTask;
+    });
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
