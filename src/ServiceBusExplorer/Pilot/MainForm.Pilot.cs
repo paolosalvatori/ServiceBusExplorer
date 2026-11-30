@@ -58,7 +58,6 @@ namespace ServiceBusExplorer.Forms
             connectUsingEntraToolStripMenuItem.DropDownItems.Add("System browser...", null, async (_, __) => await ConnectWithEntraAsync(true));
             RefreshSavedConnections();
             fileToolStripMenuItem.DropDownOpening += (_, __) => RefreshSavedConnections();
-            logOutFromEntraToolStripMenuItem.Visible = false;
             optionsToolStripMenuItem.Visible = false;
             linkLabelNewVersionAvailable.Visible = false;
             actionsToolStripMenuItem.DropDownItems.Clear();
@@ -69,6 +68,7 @@ namespace ServiceBusExplorer.Forms
             try
             {
                 var settings = ConfigurationHelper.GetMainProperties(TwoFilesConfiguration.GetCurrentConfigFileUse(), new MainSettings(), WriteToLog);
+                EntraCredentialFactory.UseSystemBrowserOnly = settings.EntraSystemBrowserOnly;
                 ThemeManager.SetThemeMode(settings.ThemeMode);
             }
             catch (Exception ex) { HandleException(ex); }

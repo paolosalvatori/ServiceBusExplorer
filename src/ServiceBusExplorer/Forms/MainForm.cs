@@ -337,7 +337,6 @@ namespace ServiceBusExplorer.Forms
         private void BindFrameworkCommands()
         {
             this.connectUsingEntraToolStripMenuItem.Click += new System.EventHandler(this.connectUsingEntraToolStripMenuItem_Click);
-            this.logOutFromEntraToolStripMenuItem.Click += new System.EventHandler(this.logOutFromEntraToolStripMenuItem_Click);
             this.createIoTHubListenerMenuItem.Click += new System.EventHandler(this.createIoTHubListenerMenuItem_Click);
             this.createEventHubListenerMenuItem.Click += new System.EventHandler(this.createEventHubListenerMenuItem_Click);
             this.optionsToolStripMenuItem.Click += new System.EventHandler(this.optionsToolStripMenuItem_Click);
@@ -7754,20 +7753,6 @@ namespace ServiceBusExplorer.Forms
 
         #endregion
 
-        private void logOutFromEntraToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            // Log out from Entra ID
-            try
-            {
-                serviceBusHelper.LogOutFromEntra();
-                WriteToLog("Cleared cached Entra credentials for this app. You will need to sign in again next time you connect. "
-                    + "This does not sign you out of Entra in your browser, so a new sign-in may still pick the same account automatically.");
-            }
-            catch (Exception ex)
-            {
-                HandleException(ex);
-            }
-        }
 #endif
     }
 }
