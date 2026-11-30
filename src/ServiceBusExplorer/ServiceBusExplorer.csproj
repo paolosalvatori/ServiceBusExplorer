@@ -37,8 +37,9 @@
 		<Description>The Service Bus Explorer allows users to connect to a Service Bus namespace and administer messaging entities in an easy manner. The tool provides advanced features like import/export functionality or the ability to test topic, queues, subscriptions, relay services, notification hubs and events hubs.</Description>
 		<Copyright>Copyright 2017 Paolo Salvatori</Copyright>
 		<OutputPath Condition="'$(IsDesktopPilot)' != 'true'">bin\$(Configuration)\</OutputPath>
+		<!-- Keep RID builds outside the flat rollback payload in bin\Release. -->
+		<OutputPath Condition="'$(IsDesktopPilot)' != 'true' and '$(RuntimeIdentifier)' != ''">bin\Framework\$(Configuration)\</OutputPath>
 		<AppendTargetFrameworkToOutputPath Condition="'$(IsDesktopPilot)' != 'true'">false</AppendTargetFrameworkToOutputPath>
-		<AppendRuntimeIdentifierToOutputPath Condition="'$(IsDesktopPilot)' != 'true'">false</AppendRuntimeIdentifierToOutputPath>
 		<Authors>Paolo Salvatori</Authors>
 		<PackageIconUrl></PackageIconUrl>
 		<PackageId>servicebusexplorer</PackageId>

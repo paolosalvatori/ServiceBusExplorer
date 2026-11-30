@@ -28,7 +28,6 @@
     <PackageReference Include="Azure.Identity.Broker" />
 
     <PackageReference Include="WindowsAzure.ServiceBus" Condition="'$(IsDesktopPilot)' != 'true'" />
-    <PackageReference Include="System.ServiceModel.Http" Condition="'$(IsDesktopPilot)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Pilot\**\*.cs" Condition="'$(IsDesktopPilot)' != 'true'" />
