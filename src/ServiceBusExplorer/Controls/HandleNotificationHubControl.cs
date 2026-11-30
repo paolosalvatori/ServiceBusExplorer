@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team 
 //
@@ -3073,33 +3073,7 @@ namespace ServiceBusExplorer.Controls
 
         internal static bool UpdateTemplateProperty(RegistrationDescription registration, string propertyName, object value)
         {
-            // Only the two editable template fields are supported, with their exact SDK types.
-            Type propertyType;
-            object propertyValue;
-            if (propertyName == BodyTemplate && value is string body)
-            {
-                propertyType = typeof(CDataMember);
-                propertyValue = new CDataMember(body);
-            }
-            else if (propertyName == TemplateName && (value == null || value is string))
-            {
-                propertyType = typeof(string);
-                propertyValue = value;
-            }
-            else
-            {
-                return false;
-            }
-
-            var property = registration?.GetType().GetProperty(propertyName,
-                BindingFlags.Instance | BindingFlags.Public, null, propertyType, Type.EmptyTypes, null);
-            if (property?.GetSetMethod() == null)
-            {
-                return false;
-            }
-
-            property.SetValue(registration, propertyValue);
-            return true;
+            return RegistrationTemplateEditor.UpdateProperty(registration, propertyName, value);
         }
 
         internal static FcmV1TemplateRegistrationDescription CreateFcmV1TemplateRegistration(CustomObject properties, ISet<string> tags)

@@ -18,7 +18,7 @@ public sealed class PilotEditorAndConnectionTests
     [InlineData(false)]
     [InlineData(true)]
     public Task RevertingTheEditorAfterASendAttemptRestoresTheDisplayedBody(bool firstSendFails) =>
-        OnDesktopThread(async () =>
+        DesktopTestThread.Run(async () =>
         {
             await using var connection = CreateConnection("first");
             var original = new DesktopMessage(new ServiceBusMessage("A") { MessageId = "original" });
@@ -49,7 +49,7 @@ public sealed class PilotEditorAndConnectionTests
     [InlineData(AmqpMessageBodyType.Value)]
     [InlineData(AmqpMessageBodyType.Sequence)]
     public Task UneditedAndRestoredStructuredBodiesPreserveTheirAmqpEncoding(AmqpMessageBodyType kind) =>
-        OnDesktopThread(() =>
+        DesktopTestThread.Run(() =>
         {
             var body = kind == AmqpMessageBodyType.Value
                 ? AmqpMessageBody.FromValue(new List<object> { "value", 42 })
@@ -72,7 +72,7 @@ public sealed class PilotEditorAndConnectionTests
 
     [Fact]
     public Task EditorAndCustomPropertyGridFillTheirGroupsAfterMovingBothSplitters() =>
-        OnDesktopThread(() =>
+        DesktopTestThread.Run(() =>
         {
             using var form = new MessageForm(new DesktopMessage(new ServiceBusMessage("A")), null, (_, _) => { });
             form.Show();
@@ -103,7 +103,7 @@ public sealed class PilotEditorAndConnectionTests
 
     [Fact]
     public Task OpeningAnEditorDuringDiscoveryKeepsItsConnectionAliveAndDisposesTheCandidate() =>
-        OnDesktopThread(async () =>
+        DesktopTestThread.Run(async () =>
         {
             await using var original = CreateConnection("original");
             var candidate = CreateConnection("candidate");
@@ -125,7 +125,7 @@ public sealed class PilotEditorAndConnectionTests
 
     [Fact]
     public Task ClosingDuringDiscoveryWaitsForCancellationAndDisposesTheCandidate() =>
-        OnDesktopThread(async () =>
+        DesktopTestThread.Run(async () =>
         {
             var candidate = CreateConnection("closing");
             using var form = new MainForm("");
@@ -152,24 +152,4 @@ public sealed class PilotEditorAndConnectionTests
 
     private static DesktopServiceBusConnection CreateConnection(string name) =>
         new($"Endpoint=sb://{name}.servicebus.windows.net/;SharedAccessKeyName=offline;SharedAccessKey=b2ZmbGluZQ==");
-
-    private static Task OnDesktopThread(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            using var dispatcher = new Control();
-            dispatcher.CreateControl();
-            dispatcher.BeginInvoke(new Action(async () =>
-            {
-                try { await action(); completion.SetResult(); }
-                catch (Exception error) { completion.SetException(error); }
-                finally { Application.ExitThread(); }
-            }));
-            Application.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
-    }
 }
