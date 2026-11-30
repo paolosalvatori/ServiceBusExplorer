@@ -42,6 +42,7 @@ namespace ServiceBusExplorer.Helpers
         }
 
         public string FullyQualifiedNamespace => client.FullyQualifiedNamespace;
+        public string EntityScope => entityScope;
 
         public async Task<IReadOnlyList<string>> GetQueuesAsync(CancellationToken cancellationToken = default)
         {
