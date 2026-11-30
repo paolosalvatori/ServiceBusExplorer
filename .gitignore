@@ -167,6 +167,8 @@ $RECYCLE.BIN/
 # VS code settings
 .vscode/settings.json
 
+/.graphify/
+
 # Event Grid Explorer Library pkgrefgen
 /src/EventGridExplorerLibrary/.pkgrefgen/
 # Squad: ignore runtime state (logs, inbox, sessions)
@@ -224,3 +226,6 @@ $RECYCLE.BIN/
 /.github/workflows/squad-release.yml
 /.github/workflows/squad-triage.yml
 /.github/workflows/sync-squad-labels.yml
+
+# Local .NET 11 migration skill testing
+/.agents/skills/implement-dotnet11-migration/
