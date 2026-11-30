@@ -4,7 +4,7 @@
     <Compile Remove="@(Compile)" />
     <Compile Include="Pilot\*.cs" />
     <Compile Include="Entities\*.cs" />
-    <Compile Include="Helpers\BodyType.cs;Helpers\ConfigurationHelper.cs;Helpers\ConfigurationParameters.cs;Helpers\Constants.cs;Helpers\MainSettings.cs;Helpers\TwoFilesConfiguration.cs;Helpers\VersionProvider.cs" />
+    <Compile Include="Helpers\EntityScopedSasPolicy.cs;Helpers\BodyType.cs;Helpers\ConfigurationHelper.cs;Helpers\ConfigurationParameters.cs;Helpers\Constants.cs;Helpers\MainSettings.cs;Helpers\TwoFilesConfiguration.cs;Helpers\VersionProvider.cs" />
     <Compile Include="Helpers\AttributeList.cs;Helpers\ClassResourceAttribute.cs;Helpers\CustomTypeDescriptionProvider.cs;Helpers\EnumResourceAttribute.cs;Helpers\IdAttribute.cs;Helpers\IResourceAttribute.cs;Helpers\PropertyResourceAttribute.cs;Helpers\PropertyStateFlagsAttribute.cs" />
     <Compile Include="Helpers\BrokeredMessageTemplate.cs;Helpers\MessageAndPropertiesHelper.cs;Helpers\MessagePropertyInfo.cs;Helpers\MessageSerializationHelper.cs;Helpers\PropertyComparer.cs;Helpers\SortableBindingList.cs" />
   </ItemGroup>

@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Azure.Core;
@@ -23,7 +26,7 @@ namespace ServiceBusExplorer.Helpers
             entityScope = properties.EntityPath;
             var helper = new ServiceBusHelper2(null) { ConnectionString = connectionString };
             client = helper.CreateServiceBusClient();
-            administration = entityScope == null ? helper.CreateAdministrationClient() : null;
+            administration = CreateAdministrationClient(properties, helper);
         }
 
         public DesktopServiceBusConnection(string fullyQualifiedNamespace, TokenCredential credential)
@@ -51,6 +54,63 @@ namespace ServiceBusExplorer.Helpers
             await foreach (var queue in administration.GetQueuesAsync(cancellationToken).ConfigureAwait(false))
                 names.Add(queue.Name);
             return names;
+        }
+
+        public async Task<IReadOnlyList<QueueRuntimeProperties>> GetQueueRuntimePropertiesAsync(
+            CancellationToken cancellationToken = default)
+        {
+            if (entityScope != null)
+                return new[] { await GetQueueRuntimePropertiesAsync(entityScope, cancellationToken).ConfigureAwait(false) };
+
+            var queues = new List<QueueRuntimeProperties>();
+            await foreach (var queue in administration.GetQueuesRuntimePropertiesAsync(cancellationToken).ConfigureAwait(false))
+                queues.Add(queue);
+            return queues;
+        }
+
+        public async Task<QueueRuntimeProperties> GetQueueRuntimePropertiesAsync(string queue,
+            CancellationToken cancellationToken = default)
+        {
+            if (entityScope != null && !string.Equals(entityScope, queue, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("The requested queue is outside the connection's entity scope.", nameof(queue));
+
+            return (await administration.GetQueueRuntimePropertiesAsync(queue, cancellationToken).ConfigureAwait(false)).Value;
+        }
+
+        private static ServiceBusAdministrationClient CreateAdministrationClient(
+            ServiceBusConnectionStringProperties properties, ServiceBusHelper2 helper)
+        {
+            var options = new ServiceBusAdministrationClientOptions(ServiceBusAdministrationClientOptions.ServiceVersion.V2021_05);
+            var connectionSettings = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = helper.ConnectionString };
+            if (connectionSettings.TryGetValue("UseDevelopmentEmulator", out var emulator) && Convert.ToBoolean(emulator, CultureInfo.InvariantCulture))
+            {
+                // The emulator serves management on a different port from its AMQP listener.
+                var endpoint = new UriBuilder(properties.Endpoint);
+                if (endpoint.Port == -1 || endpoint.Port == 5672) endpoint.Port = 5300;
+                connectionSettings["Endpoint"] = endpoint.Uri.AbsoluteUri;
+                return new ServiceBusAdministrationClient(connectionSettings.ConnectionString, options);
+            }
+            if (properties.EntityPath == null && properties.SharedAccessSignature == null)
+                return helper.CreateAdministrationClient();
+
+            // The administration SDK signs for the namespace by default. An entity key needs
+            // its original entity audience on every request, including retries.
+            var resource = new UriBuilder(properties.Endpoint) { Scheme = "https", Port = -1, Path = properties.EntityPath ?? "" }.Uri;
+            if (properties.EntityPath != null &&
+                resource.GetComponents(UriComponents.Path, UriFormat.Unescaped) != properties.EntityPath)
+                throw new ArgumentException("EntityPath must identify a relative Service Bus entity.");
+
+            return EntityScopedSasPolicy.CreateClient(properties.Endpoint, options, () =>
+                properties.SharedAccessSignature ?? CreateEntitySignature(properties, resource));
+        }
+
+        private static string CreateEntitySignature(ServiceBusConnectionStringProperties properties, Uri resource)
+        {
+            var audience = Uri.EscapeDataString(resource.AbsoluteUri);
+            var expiry = DateTimeOffset.UtcNow.AddHours(1).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
+            var signature = HMACSHA256.HashData(Encoding.UTF8.GetBytes(properties.SharedAccessKey),
+                Encoding.UTF8.GetBytes(audience + "\n" + expiry));
+            return $"SharedAccessSignature sr={audience}&sig={Uri.EscapeDataString(Convert.ToBase64String(signature))}&se={expiry}&skn={Uri.EscapeDataString(properties.SharedAccessKeyName)}";
         }
 
         public async Task<IReadOnlyList<DesktopMessage>> PeekMessagesAsync(
