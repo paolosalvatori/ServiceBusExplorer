@@ -59,6 +59,13 @@ namespace ServiceBusExplorer.Helpers
             set => message.Body = BinaryData.FromString(value ?? string.Empty);
         }
 
+        public DesktopMessage CopyForSend()
+        {
+            // Copy every AMQP section, including Value and Sequence bodies, before applying editor changes.
+            var copy = AmqpAnnotatedMessage.FromBytes(message.GetRawAmqpMessage().ToBytes());
+            return new DesktopMessage(new ServiceBusMessage(copy));
+        }
+
         public ServiceBusMessage ToServiceBusMessage() => message;
     }
 }

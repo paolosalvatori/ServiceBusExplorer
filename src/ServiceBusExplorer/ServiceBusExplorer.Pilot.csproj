@@ -1,4 +1,7 @@
 <Project>
   <Import Project="ServiceBusExplorer.csproj" />
   <Import Project="Pilot\Compile.props" Condition="Exists('Pilot\Compile.props')" />
+  <ItemGroup>
+    <InternalsVisibleTo Include="ServiceBusExplorer.Pilot.Tests" />
+  </ItemGroup>
 </Project>

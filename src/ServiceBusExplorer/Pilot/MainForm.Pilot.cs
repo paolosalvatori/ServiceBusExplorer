@@ -19,8 +19,9 @@ namespace ServiceBusExplorer.Forms
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private readonly List<string> queues = new List<string>();
         private string startupConnection;
-        private bool connecting;
+        private Task pendingConnectionChange = Task.CompletedTask;
         private bool closing;
+        private bool readyToClose;
 
         public static MainForm SingletonMainForm => mainSingletonMainForm;
         public BodyType MessageBodyType => BodyType.String;
@@ -88,26 +89,44 @@ namespace ServiceBusExplorer.Forms
             if (prompt.ShowDialog(this) == DialogResult.OK) await ConnectAsync(prompt.ParameterValues[0]);
         }
 
-        private async Task ConnectAsync(string connectionString)
+        private Task ConnectAsync(string connectionString)
         {
-            if (connecting) return;
-            connecting = true;
-            DesktopServiceBusConnection next = null;
+            return ConnectAsync(() => new DesktopServiceBusConnection(connectionString),
+                (candidate, token) => candidate.GetQueuesAsync(token));
+        }
+
+        internal Task ConnectAsync(Func<DesktopServiceBusConnection> createConnection,
+            Func<DesktopServiceBusConnection, CancellationToken, Task<IReadOnlyList<string>>> discoverQueues)
+        {
+            if (closing || !pendingConnectionChange.IsCompleted || HasOpenConnectionWindows())
+                return Task.CompletedTask;
+            return pendingConnectionChange = SwitchConnectionAsync(createConnection, discoverQueues);
+        }
+
+        private bool HasOpenConnectionWindows()
+        {
+            if (OwnedForms.Length == 0) return false;
+            WriteToLog("Close the open message or listener windows before switching connections.");
+            return true;
+        }
+
+        private async Task SwitchConnectionAsync(Func<DesktopServiceBusConnection> createConnection,
+            Func<DesktopServiceBusConnection, CancellationToken, Task<IReadOnlyList<string>>> discoverQueues)
+        {
+            DesktopServiceBusConnection release = null;
             try
             {
-                if (OwnedForms.Length != 0) { WriteToLog("Close the open message or listener windows before switching connections."); return; }
-                next = new DesktopServiceBusConnection(connectionString);
-                var names = await next.GetQueuesAsync(lifetime.Token);
-                if (closing) return;
-                var previous = connection;
-                connection = next;
-                next = null;
+                var candidate = release = createConnection();
+                var names = await discoverQueues(candidate, lifetime.Token);
+                // Discovery yields the UI thread. A peek, editor or listener can open on the old connection.
+                if (closing || HasOpenConnectionWindows()) return;
+                release = connection;
+                connection = candidate;
                 ShowQueueTree(names);
-                if (previous != null) await previous.DisposeAsync();
                 await RefreshDashboardAsync();
             }
             catch (Exception ex) { if (!closing) HandleException(ex); }
-            finally { if (next != null) await next.DisposeAsync(); connecting = false; }
+            finally { if (release != null) await release.DisposeAsync(); }
         }
 
         private void ShowQueueTree(IEnumerable<string> names)
@@ -178,11 +197,15 @@ namespace ServiceBusExplorer.Forms
             catch (Exception ex) { if (!closing) HandleException(ex); }
         }
 
-        private void sendMessage_Click(object sender, EventArgs e) =>
+        private void sendMessage_Click(object sender, EventArgs e)
+        {
+            if (closing) return;
             new MessageForm(new DesktopMessage(new ServiceBusMessage("")), connection, WriteToLog).Show(this);
+        }
 
         private void createEntityListenerMenuItem_Click(object sender, EventArgs e)
         {
+            if (closing) return;
             var queue = SelectedQueue;
             if (connection != null && queue == null) { WriteToLog("Select a queue to open its listener."); return; }
             var listener = new ListenerControl(WriteToLog, null, null, connection, queue) { Dock = DockStyle.Fill };
@@ -193,16 +216,18 @@ namespace ServiceBusExplorer.Forms
 
         private async void MainForm_FormClosing(object sender, FormClosingEventArgs e)
         {
-            if (lifetime.IsCancellationRequested && connection == null && ListenerShutdownCoordinator.Shared.CanClose) return;
+            if (readyToClose) return;
             e.Cancel = true;
             if (closing) return;
             closing = true;
             lifetime.Cancel();
             try
             {
+                await pendingConnectionChange;
                 await ListenerShutdownCoordinator.Shared.StopAndPersistAsync(() => { }, HandleException);
                 if (connection != null) await connection.DisposeAsync();
                 connection = null;
+                readyToClose = true;
                 BeginInvoke(new Action(Close));
             }
             catch (Exception ex) { closing = false; HandleException(ex); }
