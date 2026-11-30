@@ -169,3 +169,58 @@ $RECYCLE.BIN/
 
 # Event Grid Explorer Library pkgrefgen
 /src/EventGridExplorerLibrary/.pkgrefgen/
+# Squad: ignore runtime state (logs, inbox, sessions)
+# Note: .squad/casting/* is identity and MUST be committed to main, not ignored
+.squad/orchestration-log/
+.squad/log/
+.squad/decisions/inbox/
+.squad/sessions/
+.squad/.scratch/
+.squad/.cache/
+# Squad: SubSquad activation file (local to this machine)
+.squad-workstream
+.squad/backend/
+
+# Local Squad trial (remove after testing)
+/.squad/
+/.squad-workstream
+/.codex/
+/.copilot/
+/.github/agents/squad.agent.md
+/.github/agents/squad.agent.md.local-backup
+/.mcp.json
+/AGENTS.md
+/src/.awb/
+/src/.codex/
+/.github/skills/agent-collaboration/SKILL.md
+/.github/skills/coordinator-init-mode/SKILL.md
+/.github/skills/coordinator-response-mode/SKILL.md
+/.github/skills/coordinator-response-mode/SKILL.md.local-backup
+/.github/skills/coordinator-source-of-truth/SKILL.md
+/.github/skills/cross-squad-communication/SKILL.md
+/.github/skills/cross-squad/SKILL.md
+/.github/skills/error-recovery/SKILL.md
+/.github/skills/git-workflow/SKILL.md
+/.github/skills/iterative-retrieval/SKILL.md
+/.github/skills/reflect/SKILL.md
+/.github/skills/reviewer-protocol/SKILL.md
+/.github/skills/secret-handling/SKILL.md
+/.github/skills/session-recovery/SKILL.md
+/.github/skills/squad-conventions/SKILL.md
+/.github/skills/squad-help/SKILL.md
+/.github/skills/squad-version-check/SKILL.md
+/.github/skills/squad/SKILL.md
+/.github/skills/test-discipline/SKILL.md
+/.github/skills/tiered-memory/SKILL.md
+/.github/skills/tiered-memory/SKILL.md.local-backup
+/.github/workflows/squad-ci.yml
+/.github/workflows/squad-docs.yml
+/.github/workflows/squad-heartbeat.yml
+/.github/workflows/squad-insider-release.yml
+/.github/workflows/squad-issue-assign.yml
+/.github/workflows/squad-label-enforce.yml
+/.github/workflows/squad-preview.yml
+/.github/workflows/squad-promote.yml
+/.github/workflows/squad-release.yml
+/.github/workflows/squad-triage.yml
+/.github/workflows/sync-squad-labels.yml
