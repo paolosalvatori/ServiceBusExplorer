@@ -20,6 +20,7 @@ namespace ServiceBusExplorer.Forms
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private readonly List<string> queues = new List<string>();
         private string startupConnection;
+        private string startupProfile;
         private Task pendingConnectionChange = Task.CompletedTask;
         private bool closing;
         private bool readyToClose;
@@ -44,7 +45,7 @@ namespace ServiceBusExplorer.Forms
         public MainForm(string argument, string value, string logMessage) : this(logMessage)
         {
             if (argument == "/c") startupConnection = value;
-            else WriteToLog("Named connections are available in the Framework application. Use File > Connect for this pilot.");
+            else if (argument == "/n") startupProfile = value;
         }
 
         public MainForm(string logMessage) : this()
@@ -55,7 +56,8 @@ namespace ServiceBusExplorer.Forms
             connectUsingEntraToolStripMenuItem.Text = "Connect with Microsoft Entra ID";
             connectUsingEntraToolStripMenuItem.DropDownItems.Add("Windows broker...", null, async (_, __) => await ConnectWithEntraAsync(false));
             connectUsingEntraToolStripMenuItem.DropDownItems.Add("System browser...", null, async (_, __) => await ConnectWithEntraAsync(true));
-            savedConnectionsToolStripMenuItem.Visible = false;
+            RefreshSavedConnections();
+            fileToolStripMenuItem.DropDownOpening += (_, __) => RefreshSavedConnections();
             logOutFromEntraToolStripMenuItem.Visible = false;
             optionsToolStripMenuItem.Visible = false;
             linkLabelNewVersionAvailable.Visible = false;
@@ -136,7 +138,9 @@ namespace ServiceBusExplorer.Forms
 
         private async void MainForm_Shown(object sender, EventArgs e)
         {
-            if (startupConnection != null) await ConnectAsync(startupConnection);
+            if (startupProfile != null) await ConnectSavedAsync(startupProfile);
+            else if (startupConnection != null) await ConnectAsync(startupConnection);
+            startupProfile = null;
             startupConnection = null;
         }
 
