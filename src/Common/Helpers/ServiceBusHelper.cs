@@ -64,14 +64,6 @@ namespace ServiceBusExplorer
     using System.Web.UI.WebControls;
     using Abstractions;
 
-    public enum BodyType
-    {
-        Stream,
-        String,
-        Wcf,
-        ByteArray
-    }
-
     public class ServiceBusHelper
     {
         #region Private Constants
