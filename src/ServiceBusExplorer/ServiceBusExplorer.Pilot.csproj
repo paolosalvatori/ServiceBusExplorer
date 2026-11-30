@@ -1,6 +1,17 @@
 <Project>
   <Import Project="ServiceBusExplorer.csproj" />
   <Import Project="Pilot\Compile.props" Condition="Exists('Pilot\Compile.props')" />
+  <PropertyGroup>
+    <AppConfig>$(IntermediateOutputPath)ServiceBusExplorer.Pilot.config</AppConfig>
+  </PropertyGroup>
+  <Target Name="GeneratePilotAppConfig" BeforeTargets="PrepareForBuild"
+          Inputs="App.config;Pilot\AppConfig.xslt" Outputs="$(AppConfig)">
+    <MakeDir Directories="$(IntermediateOutputPath)" />
+    <XslTransformation XmlInputPaths="App.config" XslInputPath="Pilot\AppConfig.xslt" OutputPaths="$(AppConfig)" />
+    <ItemGroup>
+      <FileWrites Include="$(AppConfig)" />
+    </ItemGroup>
+  </Target>
   <ItemGroup>
     <InternalsVisibleTo Include="ServiceBusExplorer.Pilot.Tests" />
   </ItemGroup>
