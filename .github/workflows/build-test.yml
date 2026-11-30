@@ -51,6 +51,10 @@ jobs:
         -p:InformationalVersion=${{inputs.release-version}}
         -p:FileVersion=${{inputs.release-version}}
 
+    - name: Exercise MSIX installation and upgrade with a temporary test certificate
+      shell: powershell
+      run: ./tools/msix/tests/Test-Upgrade.ps1 -PayloadDirectory src/ServiceBusExplorer/bin/Release -TestDirectory "$env:GITHUB_WORKSPACE/TestResults-msix"
+
     - name: Run tests
       env:
         FILE_VERSION: ${{inputs.release-version}}

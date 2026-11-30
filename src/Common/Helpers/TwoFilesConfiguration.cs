@@ -591,6 +591,9 @@ namespace ServiceBusExplorer.Helpers
         static ConfigFileUse GetConfigFileUseValueIgnoringCache(string userConfigFilePath,
             WriteToLogDelegate writeToLog = null)
         {
+            if (DesktopPackage.IsPackaged)
+                return ConfigFileUse.UserConfig;
+
             if (null != userConfigFilePath && File.Exists(userConfigFilePath))
             {
                 Configuration userConfiguration = OpenUserConfiguration(userConfigFilePath);

@@ -57,6 +57,9 @@ jobs:
 
   publish-it:
     needs: [check-tag-branch, get-version, call-build-test]
+    permissions:
+      contents: write
+      id-token: write
     uses: ./.github/workflows/publish.yml
     secrets:
       CHOCO_TOKEN: ${{ secrets.CHOCOTOKEN }}
