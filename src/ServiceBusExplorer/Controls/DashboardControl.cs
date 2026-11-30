@@ -1,7 +1,9 @@
-﻿using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
+﻿#if NETFRAMEWORK
+using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
 using TopicDescription = ServiceBusExplorer.Helpers.TopicInfo;
 using SubscriptionDescription = ServiceBusExplorer.Helpers.SubscriptionInfo;
 using Microsoft.ServiceBus.Messaging;
+#endif
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -25,19 +27,28 @@ namespace ServiceBusExplorer.Controls
         private Label hintLabel;
         private Panel warningPanel;
 
+#if NETFRAMEWORK
         private Func<IEnumerable<QueueDescription>> getQueues;
         private Func<IEnumerable<TopicDescription>> getTopics;
         private Func<string, IEnumerable<SubscriptionDescription>> getSubscriptions;
         private Action<string> writeToLog;
         private int isLoading;
         private List<DashboardRow> allRows = new List<DashboardRow>();
+#else
+        private List<DashboardRow> allRows = new List<DashboardRow>();
+#endif
         private CheckBox syncWithTreeViewCheckBox;
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Action<string, string> OnRowSelected { get; set; }
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Action<string, string> OnRowDoubleClicked { get; set; }
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Func<string, string, System.Threading.Tasks.Task> OnRefreshRowRequested { get; set; }
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Func<System.Threading.Tasks.Task> OnRefreshRequested { get; set; }
         public bool SyncWithTreeView => syncWithTreeViewCheckBox?.Checked ?? true;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public Action OnSyncWithTreeViewChanged { get; set; }
         private Font headerFont;
         private Font cellFont;
@@ -50,6 +61,7 @@ namespace ServiceBusExplorer.Controls
             InitializeControls();
         }
 
+#if NETFRAMEWORK
         public void Initialize(
             Func<IEnumerable<QueueDescription>> getQueuesFunc,
             Func<IEnumerable<TopicDescription>> getTopicsFunc,
@@ -61,6 +73,7 @@ namespace ServiceBusExplorer.Controls
             getSubscriptions = getSubscriptionsFunc;
             writeToLog = log;
         }
+#endif
 
         private void InitializeControls()
         {
@@ -293,12 +306,15 @@ namespace ServiceBusExplorer.Controls
             {
                 await OnRefreshRequested();
             }
+#if NETFRAMEWORK
             else
             {
                 await LoadDataAsync();
             }
+#endif
         }
 
+#if NETFRAMEWORK
         public async System.Threading.Tasks.Task LoadDataAsync()
         {
             if (getQueues == null || getTopics == null || getSubscriptions == null) return;
@@ -399,6 +415,18 @@ namespace ServiceBusExplorer.Controls
                 System.Threading.Interlocked.Exchange(ref isLoading, 0);
             }
         }
+#else
+        internal void ShowQueues(IEnumerable<Azure.Messaging.ServiceBus.Administration.QueueRuntimeProperties> queues)
+        {
+            allRows = queues.Select(queue => new DashboardRow
+            {
+                Name = queue.Name, Type = "Queue", Active = queue.ActiveMessageCount,
+                DeadLetter = queue.DeadLetterMessageCount, Scheduled = queue.ScheduledMessageCount
+            }).ToList();
+            PopulateGrid(allRows);
+            statusLabel.Text = $"Last refresh: {DateTime.Now:T} — {allRows.Count} queues";
+        }
+#endif
 
         public void ApplyFilter(string filterText)
         {

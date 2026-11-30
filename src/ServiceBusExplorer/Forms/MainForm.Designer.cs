@@ -1,5 +1,4 @@
 ﻿using ServiceBusExplorer.Controls;
-using Microsoft.ServiceBus.Messaging;
 
 namespace ServiceBusExplorer.Forms
 {
@@ -485,14 +484,12 @@ namespace ServiceBusExplorer.Forms
             this.connectUsingEntraToolStripMenuItem.Name = "connectUsingEntraToolStripMenuItem";
             this.connectUsingEntraToolStripMenuItem.Size = new System.Drawing.Size(207, 22);
             this.connectUsingEntraToolStripMenuItem.Text = "Connect to Event &Grid";
-            this.connectUsingEntraToolStripMenuItem.Click += new System.EventHandler(this.connectUsingEntraToolStripMenuItem_Click);
             //
             // logOutFromEntraToolStripMenuItem
             //
             this.logOutFromEntraToolStripMenuItem.Name = "logOutFromEntraToolStripMenuItem";
             this.logOutFromEntraToolStripMenuItem.Size = new System.Drawing.Size(207, 22);
             this.logOutFromEntraToolStripMenuItem.Text = "&Log out from Entra";
-            this.logOutFromEntraToolStripMenuItem.Click += new System.EventHandler(this.logOutFromEntraToolStripMenuItem_Click);
             //
             // savedConnectionsToolStripMenuItem
             //
@@ -554,14 +551,12 @@ namespace ServiceBusExplorer.Forms
             this.createIoTHubListenerMenuItem.Size = new System.Drawing.Size(210, 22);
             this.createIoTHubListenerMenuItem.Text = "Create IoT Hub Listener";
             this.createIoTHubListenerMenuItem.ToolTipText = "Create IoT Hub listener.";
-            this.createIoTHubListenerMenuItem.Click += new System.EventHandler(this.createIoTHubListenerMenuItem_Click);
             //
             // createEventHubListenerMenuItem
             //
             this.createEventHubListenerMenuItem.Name = "createEventHubListenerMenuItem";
             this.createEventHubListenerMenuItem.Size = new System.Drawing.Size(210, 22);
             this.createEventHubListenerMenuItem.Text = "Create Event Hub Listener";
-            this.createEventHubListenerMenuItem.Click += new System.EventHandler(this.createEventHubListenerMenuItem_Click);
             //
             // viewToolStripMenuItem
             //
@@ -605,7 +600,6 @@ namespace ServiceBusExplorer.Forms
             this.optionsToolStripMenuItem.ShortcutKeys = ((System.Windows.Forms.Keys)((System.Windows.Forms.Keys.Control | System.Windows.Forms.Keys.O)));
             this.optionsToolStripMenuItem.Size = new System.Drawing.Size(212, 22);
             this.optionsToolStripMenuItem.Text = "Options...";
-            this.optionsToolStripMenuItem.Click += new System.EventHandler(this.optionsToolStripMenuItem_Click);
             //
             // helpToolStripMenuItem
             //
@@ -809,7 +803,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteEntityMenuItem.Size = new System.Drawing.Size(201, 22);
             this.deleteEntityMenuItem.Text = "Delete Entities";
             this.deleteEntityMenuItem.ToolTipText = "Delete the entities contained in the current namespace.";
-            this.deleteEntityMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // refreshRootMenuItem
             //
@@ -831,7 +824,6 @@ namespace ServiceBusExplorer.Forms
             this.copyNamespaceUrlMenuItem.Size = new System.Drawing.Size(201, 22);
             this.copyNamespaceUrlMenuItem.Text = "Copy Namespace URL";
             this.copyNamespaceUrlMenuItem.ToolTipText = "Copy Namespace URL to clipboard";
-            this.copyNamespaceUrlMenuItem.Click += new System.EventHandler(this.copyNamespaceUrlMenuItem_Click);
             //
             // copyConnectionStringMenuItem
             //
@@ -839,7 +831,6 @@ namespace ServiceBusExplorer.Forms
             this.copyConnectionStringMenuItem.Size = new System.Drawing.Size(201, 22);
             this.copyConnectionStringMenuItem.Text = "Copy Connection String";
             this.copyConnectionStringMenuItem.ToolTipText = "Copy Namespace connection string to clipboard";
-            this.copyConnectionStringMenuItem.Click += new System.EventHandler(this.copyConnectionStringMenuItem_Click);
             //
             // toolStripSeparator68
             //
@@ -852,7 +843,6 @@ namespace ServiceBusExplorer.Forms
             this.exportEntityMenuItem.Size = new System.Drawing.Size(201, 22);
             this.exportEntityMenuItem.Text = "Export Entities";
             this.exportEntityMenuItem.ToolTipText = "Export entity definition to file.";
-            this.exportEntityMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // importEntityMenuItem
             //
@@ -860,7 +850,6 @@ namespace ServiceBusExplorer.Forms
             this.importEntityMenuItem.Size = new System.Drawing.Size(201, 22);
             this.importEntityMenuItem.Text = "Import Entities";
             this.importEntityMenuItem.ToolTipText = "Import entity definition from file.";
-            this.importEntityMenuItem.Click += new System.EventHandler(this.importEntity_Click);
             //
             // toolStripSeparator15
             //
@@ -873,7 +862,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem1.Size = new System.Drawing.Size(201, 22);
             this.expandSubTreeMenuItem1.Text = "Expand Subtree";
             this.expandSubTreeMenuItem1.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem1.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem1
             //
@@ -881,7 +869,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem1.Size = new System.Drawing.Size(201, 22);
             this.collapseSubTreeMenuItem1.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem1.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem1.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // queuesContextMenuStrip
             //
@@ -909,7 +896,6 @@ namespace ServiceBusExplorer.Forms
             this.createQueueMenuItem.Size = new System.Drawing.Size(175, 22);
             this.createQueueMenuItem.Text = "Create Queue";
             this.createQueueMenuItem.ToolTipText = "Create a new queue.";
-            this.createQueueMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteQueuesMenuItem
             //
@@ -917,7 +903,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteQueuesMenuItem.Size = new System.Drawing.Size(175, 22);
             this.deleteQueuesMenuItem.Text = "Delete Queues";
             this.deleteQueuesMenuItem.ToolTipText = "Deletes all the queues in the current namespace.";
-            this.deleteQueuesMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator37
             //
@@ -944,7 +929,6 @@ namespace ServiceBusExplorer.Forms
             this.filterQueueMenuItem.Size = new System.Drawing.Size(175, 22);
             this.filterQueueMenuItem.Text = "Filter Queues";
             this.filterQueueMenuItem.ToolTipText = "Define a filter expression for queues.";
-            this.filterQueueMenuItem.Click += new System.EventHandler(this.filterEntity_Click);
             //
             // toolStripSeparator3
             //
@@ -957,7 +941,6 @@ namespace ServiceBusExplorer.Forms
             this.exportQueuesMenuItem.Size = new System.Drawing.Size(175, 22);
             this.exportQueuesMenuItem.Text = "Export Queues";
             this.exportQueuesMenuItem.ToolTipText = "Export queues definition to file.";
-            this.exportQueuesMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator14
             //
@@ -970,7 +953,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem2.Size = new System.Drawing.Size(175, 22);
             this.expandSubTreeMenuItem2.Text = "Expand Subtree";
             this.expandSubTreeMenuItem2.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem2.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem2
             //
@@ -978,7 +960,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem2.Size = new System.Drawing.Size(175, 22);
             this.collapseSubTreeMenuItem2.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem2.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem2.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // toolStripSeparator75
             //
@@ -1001,14 +982,12 @@ namespace ServiceBusExplorer.Forms
             this.messagesToolStripMenuItem1.Name = "messagesToolStripMenuItem1";
             this.messagesToolStripMenuItem1.Size = new System.Drawing.Size(225, 22);
             this.messagesToolStripMenuItem1.Text = "Messages";
-            this.messagesToolStripMenuItem1.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
             //
             // deadletterQueueMessagesToolStripMenuItem1
             //
             this.deadletterQueueMessagesToolStripMenuItem1.Name = "deadletterQueueMessagesToolStripMenuItem1";
             this.deadletterQueueMessagesToolStripMenuItem1.Size = new System.Drawing.Size(225, 22);
             this.deadletterQueueMessagesToolStripMenuItem1.Text = "Dead-letter Queue Messages";
-            this.deadletterQueueMessagesToolStripMenuItem1.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
             //
             // toolStripSeparator76
             //
@@ -1020,7 +999,6 @@ namespace ServiceBusExplorer.Forms
             this.allMessagesToolStripMenuItem1.Name = "allMessagesToolStripMenuItem1";
             this.allMessagesToolStripMenuItem1.Size = new System.Drawing.Size(225, 22);
             this.allMessagesToolStripMenuItem1.Text = "All Messages";
-            this.allMessagesToolStripMenuItem1.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
             //
             // ruleContextMenuStrip
             //
@@ -1036,7 +1014,6 @@ namespace ServiceBusExplorer.Forms
             this.removeRuleMenuItem.Size = new System.Drawing.Size(143, 22);
             this.removeRuleMenuItem.Text = "Remove Rule";
             this.removeRuleMenuItem.ToolTipText = "Remove the current rule.";
-            this.removeRuleMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // rulesContextMenuStrip
             //
@@ -1055,7 +1032,6 @@ namespace ServiceBusExplorer.Forms
             this.addRuleMenuItem2.Size = new System.Drawing.Size(163, 22);
             this.addRuleMenuItem2.Text = "Add Rule";
             this.addRuleMenuItem2.ToolTipText = "Add a new rule.";
-            this.addRuleMenuItem2.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteRulesMenuItem
             //
@@ -1063,7 +1039,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteRulesMenuItem.Size = new System.Drawing.Size(163, 22);
             this.deleteRulesMenuItem.Text = "Delete Rules";
             this.deleteRulesMenuItem.ToolTipText = "Delete rules for the current subscription.";
-            this.deleteRulesMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator10
             //
@@ -1101,7 +1076,6 @@ namespace ServiceBusExplorer.Forms
             this.addSubscriptionMenuItem2.Size = new System.Drawing.Size(206, 22);
             this.addSubscriptionMenuItem2.Text = "Create Subscription";
             this.addSubscriptionMenuItem2.ToolTipText = "Add a new subscription.";
-            this.addSubscriptionMenuItem2.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteSubscriptionsMenuItem
             //
@@ -1109,7 +1083,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteSubscriptionsMenuItem.Size = new System.Drawing.Size(206, 22);
             this.deleteSubscriptionsMenuItem.Text = "Delete Subscriptions";
             this.deleteSubscriptionsMenuItem.ToolTipText = "Delete all subscription for the current topic.";
-            this.deleteSubscriptionsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator40
             //
@@ -1136,7 +1109,6 @@ namespace ServiceBusExplorer.Forms
             this.filterSubscriptionsMenuItem.Size = new System.Drawing.Size(206, 22);
             this.filterSubscriptionsMenuItem.Text = "Filter Subscriptions";
             this.filterSubscriptionsMenuItem.ToolTipText = "Define a filter expression for  the subscriptions of the current topic.";
-            this.filterSubscriptionsMenuItem.Click += new System.EventHandler(this.filterEntity_Click);
             //
             // toolStripSeparator19
             //
@@ -1149,7 +1121,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem6.Size = new System.Drawing.Size(206, 22);
             this.expandSubTreeMenuItem6.Text = "Expand Subtree";
             this.expandSubTreeMenuItem6.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem6.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem6
             //
@@ -1157,7 +1128,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem6.Size = new System.Drawing.Size(206, 22);
             this.collapseSubTreeMenuItem6.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem6.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem6.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // eventGridSubscriptionsContextMenuStrip
             //
@@ -1173,7 +1143,6 @@ namespace ServiceBusExplorer.Forms
             this.createEventGridSubscriptionMenuItem.Size = new System.Drawing.Size(177, 22);
             this.createEventGridSubscriptionMenuItem.Text = "Create Subscription";
             this.createEventGridSubscriptionMenuItem.ToolTipText = "Create a new subscription.";
-            this.createEventGridSubscriptionMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // subscriptionContextMenuStrip
             //
@@ -1215,7 +1184,6 @@ namespace ServiceBusExplorer.Forms
             this.removeSubscriptionMenuItem.Size = new System.Drawing.Size(313, 22);
             this.removeSubscriptionMenuItem.Text = "Delete Subscription";
             this.removeSubscriptionMenuItem.ToolTipText = "Delete the current subscription.";
-            this.removeSubscriptionMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // duplicateSubscriptionMenuItem
             //
@@ -1223,14 +1191,12 @@ namespace ServiceBusExplorer.Forms
             this.duplicateSubscriptionMenuItem.Size = new System.Drawing.Size(313, 22);
             this.duplicateSubscriptionMenuItem.Text = "Duplicate Subscription";
             this.duplicateSubscriptionMenuItem.ToolTipText = "Duplicate current subscription including rules and actions.";
-            this.duplicateSubscriptionMenuItem.Click += new System.EventHandler(this.duplicateSubscriptionMenuItem_Click);
             //
             // changeStatusSubscriptionMenuItem
             //
             this.changeStatusSubscriptionMenuItem.Name = "changeStatusSubscriptionMenuItem";
             this.changeStatusSubscriptionMenuItem.Size = new System.Drawing.Size(313, 22);
             this.changeStatusSubscriptionMenuItem.Text = "Change Status Subscription";
-            this.changeStatusSubscriptionMenuItem.Click += new System.EventHandler(this.changeStatusEntity_Click);
             //
             // refreshSubscriptionMenuItem
             //
@@ -1252,7 +1218,6 @@ namespace ServiceBusExplorer.Forms
             this.addRuleMenuItem1.Size = new System.Drawing.Size(313, 22);
             this.addRuleMenuItem1.Text = "Add Rule";
             this.addRuleMenuItem1.ToolTipText = "Add a new rule.";
-            this.addRuleMenuItem1.Click += new System.EventHandler(this.createEntity_Click);
             //
             // toolStripSeparator8
             //
@@ -1265,7 +1230,6 @@ namespace ServiceBusExplorer.Forms
             this.copySubscriptionUrlMenuItem.Size = new System.Drawing.Size(313, 22);
             this.copySubscriptionUrlMenuItem.Text = "Copy Subscription URL";
             this.copySubscriptionUrlMenuItem.ToolTipText = "Copy the subscription URL to the clipboard.";
-            this.copySubscriptionUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // copySubscriptionDeadletterSubscriptionUrlMenuItem
             //
@@ -1273,7 +1237,6 @@ namespace ServiceBusExplorer.Forms
             this.copySubscriptionDeadletterSubscriptionUrlMenuItem.Size = new System.Drawing.Size(313, 22);
             this.copySubscriptionDeadletterSubscriptionUrlMenuItem.Text = "Copy Deadletter Queue URL";
             this.copySubscriptionDeadletterSubscriptionUrlMenuItem.ToolTipText = "Copy the deadletter queue URL to the clipboard.";
-            this.copySubscriptionDeadletterSubscriptionUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // toolStripSeparator20
             //
@@ -1286,7 +1249,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem7.Size = new System.Drawing.Size(313, 22);
             this.expandSubTreeMenuItem7.Text = "Expand Subtree";
             this.expandSubTreeMenuItem7.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem7.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem7
             //
@@ -1294,7 +1256,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem7.Size = new System.Drawing.Size(313, 22);
             this.collapseSubTreeMenuItem7.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem7.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem7.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // toolStripSeparator33
             //
@@ -1307,7 +1268,6 @@ namespace ServiceBusExplorer.Forms
             this.testSubscriptionSDIMenuItem.Size = new System.Drawing.Size(313, 22);
             this.testSubscriptionSDIMenuItem.Text = "Test Subscription In SDI Mode";
             this.testSubscriptionSDIMenuItem.ToolTipText = "Test the current subscription in SDI mode.";
-            this.testSubscriptionSDIMenuItem.Click += new System.EventHandler(this.testEntityInSDIMode_Click);
             //
             // testSubscriptionMDIMenuItem
             //
@@ -1315,7 +1275,6 @@ namespace ServiceBusExplorer.Forms
             this.testSubscriptionMDIMenuItem.Size = new System.Drawing.Size(313, 22);
             this.testSubscriptionMDIMenuItem.Text = "Test Subscription In MDI Mode";
             this.testSubscriptionMDIMenuItem.ToolTipText = "Test the current subscription in MDI mode.";
-            this.testSubscriptionMDIMenuItem.Click += new System.EventHandler(this.testEntityInMDIMode_Click);
             //
             // toolStripSeparator28
             //
@@ -1341,7 +1300,6 @@ namespace ServiceBusExplorer.Forms
             this.subReceiveMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.subReceiveMessagesMenuItem.Text = "Receive Messages";
             this.subReceiveMessagesMenuItem.ToolTipText = "Receive messages from the current queue.";
-            this.subReceiveMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
             //
             // subscriptionReceiveDeadletterQueueMessagesMenuItem
             //
@@ -1349,7 +1307,6 @@ namespace ServiceBusExplorer.Forms
             this.subscriptionReceiveDeadletterQueueMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.subscriptionReceiveDeadletterQueueMessagesMenuItem.Text = "Receive Dead-letter Queue Messages";
             this.subscriptionReceiveDeadletterQueueMessagesMenuItem.ToolTipText = "Receive messages from the deadletter queue.";
-            this.subscriptionReceiveDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
             //
             // subscriptionReceiveTransferDeadletterQueueMessagesMenuItem
             //
@@ -1367,21 +1324,18 @@ namespace ServiceBusExplorer.Forms
             this.subscriptionPurgeMessagesMenuItem.Name = "subscriptionPurgeMessagesMenuItem";
             this.subscriptionPurgeMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.subscriptionPurgeMessagesMenuItem.Text = "Purge Messages";
-            this.subscriptionPurgeMessagesMenuItem.Click += new System.EventHandler(this.purgeMessages_Click);
             //
             // subscriptionPurgeDeadletterQueueMessagesMenuItem
             //
             this.subscriptionPurgeDeadletterQueueMessagesMenuItem.Name = "subscriptionPurgeDeadletterQueueMessagesMenuItem";
             this.subscriptionPurgeDeadletterQueueMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.subscriptionPurgeDeadletterQueueMessagesMenuItem.Text = "Purge Dead-letter Queue Messages";
-            this.subscriptionPurgeDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.purgeDeadletterQueueMessages_Click);
             //
             // subscriptionPurgeAllMenuItem
             //
             this.subscriptionPurgeAllMenuItem.Name = "subscriptionPurgeAllMenuItem";
             this.subscriptionPurgeAllMenuItem.Size = new System.Drawing.Size(313, 22);
             this.subscriptionPurgeAllMenuItem.Text = "Purge All Messages";
-            this.subscriptionPurgeAllMenuItem.Click += new System.EventHandler(this.purgeAllMenuItem_Click);
             //
             // getSubscriptionMessageSessionsSeparator
             //
@@ -1395,7 +1349,6 @@ namespace ServiceBusExplorer.Forms
             this.getSubscriptionMessageSessionsMenuItem.Text = "Get Message Sessions";
             this.getSubscriptionMessageSessionsMenuItem.ToolTipText = "Retrieves all message sessions whose session state was updated since lastUpdatedT" +
     "ime.";
-            this.getSubscriptionMessageSessionsMenuItem.Click += new System.EventHandler(this.getMessageSessions_Click);
             //
             // topicContextMenuStrip
             //
@@ -1430,7 +1383,6 @@ namespace ServiceBusExplorer.Forms
             this.changeStatusTopicMenuItem.Name = "changeStatusTopicMenuItem";
             this.changeStatusTopicMenuItem.Size = new System.Drawing.Size(199, 22);
             this.changeStatusTopicMenuItem.Text = "Change Status Topic";
-            this.changeStatusTopicMenuItem.Click += new System.EventHandler(this.changeStatusEntity_Click);
             //
             // deleteTopicMenuItem
             //
@@ -1438,7 +1390,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteTopicMenuItem.Size = new System.Drawing.Size(199, 22);
             this.deleteTopicMenuItem.Text = "Delete Topic";
             this.deleteTopicMenuItem.ToolTipText = "Delete the current topic.";
-            this.deleteTopicMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // refreshTopicMenuItem
             //
@@ -1454,7 +1405,6 @@ namespace ServiceBusExplorer.Forms
             this.renameTopicMenuItem.Name = "renameTopicMenuItem";
             this.renameTopicMenuItem.Size = new System.Drawing.Size(199, 22);
             this.renameTopicMenuItem.Text = "Rename Topic";
-            this.renameTopicMenuItem.Click += new System.EventHandler(this.renameEntity_Click);
             //
             // toolStripSeparator6
             //
@@ -1467,7 +1417,6 @@ namespace ServiceBusExplorer.Forms
             this.exportTopicMenuItem.Size = new System.Drawing.Size(199, 22);
             this.exportTopicMenuItem.Text = "Export Topic";
             this.exportTopicMenuItem.ToolTipText = "Export topic definition to file.";
-            this.exportTopicMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator2
             //
@@ -1480,7 +1429,6 @@ namespace ServiceBusExplorer.Forms
             this.addSubscriptionMenuItem1.Size = new System.Drawing.Size(199, 22);
             this.addSubscriptionMenuItem1.Text = "Create Subscription";
             this.addSubscriptionMenuItem1.ToolTipText = "Create a new subscription to the current topic.";
-            this.addSubscriptionMenuItem1.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteTopicSubscriptionsMenuItem
             //
@@ -1488,7 +1436,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteTopicSubscriptionsMenuItem.Size = new System.Drawing.Size(199, 22);
             this.deleteTopicSubscriptionsMenuItem.Text = "Delete Subscriptions";
             this.deleteTopicSubscriptionsMenuItem.ToolTipText = "Delete all subscription for the current topic.";
-            this.deleteTopicSubscriptionsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator12
             //
@@ -1501,7 +1448,6 @@ namespace ServiceBusExplorer.Forms
             this.copyTopicUrlMenuItem.Size = new System.Drawing.Size(199, 22);
             this.copyTopicUrlMenuItem.Text = "Copy Topic URL";
             this.copyTopicUrlMenuItem.ToolTipText = "Copy the topic URL to the clipboard.";
-            this.copyTopicUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // toolStripSeparator18
             //
@@ -1514,7 +1460,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem5.Size = new System.Drawing.Size(199, 22);
             this.expandSubTreeMenuItem5.Text = "Expand Subtree";
             this.expandSubTreeMenuItem5.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem5.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem5
             //
@@ -1522,7 +1467,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem5.Size = new System.Drawing.Size(199, 22);
             this.collapseSubTreeMenuItem5.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem5.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem5.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // toolStripSeparator32
             //
@@ -1535,7 +1479,6 @@ namespace ServiceBusExplorer.Forms
             this.testTopicSDIMenuItem.Size = new System.Drawing.Size(199, 22);
             this.testTopicSDIMenuItem.Text = "Test Topic In SDI Mode";
             this.testTopicSDIMenuItem.ToolTipText = "Test the current topic in SDI mode.";
-            this.testTopicSDIMenuItem.Click += new System.EventHandler(this.testEntityInSDIMode_Click);
             //
             // testTopicMDIMenuItem
             //
@@ -1543,7 +1486,6 @@ namespace ServiceBusExplorer.Forms
             this.testTopicMDIMenuItem.Size = new System.Drawing.Size(199, 22);
             this.testTopicMDIMenuItem.Text = "Test Topic In MDI Mode";
             this.testTopicMDIMenuItem.ToolTipText = "Test the current topic in MDI mode.";
-            this.testTopicMDIMenuItem.Click += new System.EventHandler(this.testEntityInMDIMode_Click);
             //
             // toolStripSeparator35
             //
@@ -1579,14 +1521,12 @@ namespace ServiceBusExplorer.Forms
             this.topicPurgeMessagesToolStripMenuItem.Name = "topicPurgeMessagesToolStripMenuItem";
             this.topicPurgeMessagesToolStripMenuItem.Size = new System.Drawing.Size(225, 22);
             this.topicPurgeMessagesToolStripMenuItem.Text = "Messages";
-            this.topicPurgeMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
             //
             // topicPurgeDeadletterQueueMessagesToolStripMenuItem
             //
             this.topicPurgeDeadletterQueueMessagesToolStripMenuItem.Name = "topicPurgeDeadletterQueueMessagesToolStripMenuItem";
             this.topicPurgeDeadletterQueueMessagesToolStripMenuItem.Size = new System.Drawing.Size(225, 22);
             this.topicPurgeDeadletterQueueMessagesToolStripMenuItem.Text = "Dead-letter Queue Messages";
-            this.topicPurgeDeadletterQueueMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
             //
             // toolStripSeparator73
             //
@@ -1598,7 +1538,6 @@ namespace ServiceBusExplorer.Forms
             this.topicPurgeAllMessagesToolStripMenuItem.Name = "topicPurgeAllMessagesToolStripMenuItem";
             this.topicPurgeAllMessagesToolStripMenuItem.Size = new System.Drawing.Size(225, 22);
             this.topicPurgeAllMessagesToolStripMenuItem.Text = "All Messages";
-            this.topicPurgeAllMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
             //
             // eventGridTopicContextMenuStrip
             //
@@ -1615,7 +1554,6 @@ namespace ServiceBusExplorer.Forms
             this.publishEventsTopicMenuItem.Size = new System.Drawing.Size(145, 22);
             this.publishEventsTopicMenuItem.Text = "Publish Event";
             this.publishEventsTopicMenuItem.ToolTipText = "Publish event to the current topic.";
-            this.publishEventsTopicMenuItem.Click += new System.EventHandler(this.publishEvent_Click);
             //
             // deleteEventGridTopicMenuItem
             //
@@ -1623,7 +1561,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteEventGridTopicMenuItem.Size = new System.Drawing.Size(145, 22);
             this.deleteEventGridTopicMenuItem.Text = "Delete Topic";
             this.deleteEventGridTopicMenuItem.ToolTipText = "Delete current topic.";
-            this.deleteEventGridTopicMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // eventGridSubscriptionContextMenuStrip
             //
@@ -1640,7 +1577,6 @@ namespace ServiceBusExplorer.Forms
             this.receiveEventsSubscriptionMenuItem.Size = new System.Drawing.Size(176, 22);
             this.receiveEventsSubscriptionMenuItem.Text = "Receive Events";
             this.receiveEventsSubscriptionMenuItem.ToolTipText = "Receive events from the current topic.";
-            this.receiveEventsSubscriptionMenuItem.Click += new System.EventHandler(this.receiveEvent_Click);
             //
             // deleteEventGridSubscriptionMenuItem
             //
@@ -1648,7 +1584,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteEventGridSubscriptionMenuItem.Size = new System.Drawing.Size(176, 22);
             this.deleteEventGridSubscriptionMenuItem.Text = "Delete Subscription";
             this.deleteEventGridSubscriptionMenuItem.ToolTipText = "Delete current subscription.";
-            this.deleteEventGridSubscriptionMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // queueContextMenuStrip
             //
@@ -1695,7 +1630,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteQueueMenuItem.Size = new System.Drawing.Size(313, 22);
             this.deleteQueueMenuItem.Text = "Delete Queue";
             this.deleteQueueMenuItem.ToolTipText = "Delete the current queue.";
-            this.deleteQueueMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // refreshQueueMenuItem
             //
@@ -1711,7 +1645,6 @@ namespace ServiceBusExplorer.Forms
             this.renameQueueMenuItem.Name = "renameQueueMenuItem";
             this.renameQueueMenuItem.Size = new System.Drawing.Size(313, 22);
             this.renameQueueMenuItem.Text = "Rename Queue";
-            this.renameQueueMenuItem.Click += new System.EventHandler(this.renameEntity_Click);
             //
             // duplicateQueueMenuItem
             //
@@ -1719,7 +1652,6 @@ namespace ServiceBusExplorer.Forms
             this.duplicateQueueMenuItem.Size = new System.Drawing.Size(313, 22);
             this.duplicateQueueMenuItem.Text = "Duplicate Queue";
             this.duplicateQueueMenuItem.ToolTipText = "Duplicate the selected Queue not including Authorization Rules.";
-            this.duplicateQueueMenuItem.Click += new System.EventHandler(this.duplicateQueueMenuItem_Click);
             //
             // toolStripSeparator5
             //
@@ -1732,7 +1664,6 @@ namespace ServiceBusExplorer.Forms
             this.exportQueueMenuItem.Size = new System.Drawing.Size(313, 22);
             this.exportQueueMenuItem.Text = "Export Queue";
             this.exportQueueMenuItem.ToolTipText = "Export queue definition to file.";
-            this.exportQueueMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator11
             //
@@ -1745,7 +1676,6 @@ namespace ServiceBusExplorer.Forms
             this.copyQueueUrlMenuItem.Size = new System.Drawing.Size(313, 22);
             this.copyQueueUrlMenuItem.Text = "Copy Queue URL";
             this.copyQueueUrlMenuItem.ToolTipText = "Copy the queue URL to the clipboard.";
-            this.copyQueueUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // copyQueueDeadletterQueueUrlMenuItem
             //
@@ -1753,7 +1683,6 @@ namespace ServiceBusExplorer.Forms
             this.copyQueueDeadletterQueueUrlMenuItem.Size = new System.Drawing.Size(313, 22);
             this.copyQueueDeadletterQueueUrlMenuItem.Text = "Copy Deadletter Queue URL";
             this.copyQueueDeadletterQueueUrlMenuItem.ToolTipText = "Copy the deadletter queue URL to the clipboard.";
-            this.copyQueueDeadletterQueueUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // toolStripSeparator25
             //
@@ -1766,7 +1695,6 @@ namespace ServiceBusExplorer.Forms
             this.testQueueSDIMenuItem.Size = new System.Drawing.Size(313, 22);
             this.testQueueSDIMenuItem.Text = "Test Queue In SDI Mode";
             this.testQueueSDIMenuItem.ToolTipText = "Test the current queue in SDI mode.";
-            this.testQueueSDIMenuItem.Click += new System.EventHandler(this.testEntityInSDIMode_Click);
             //
             // testQueueMDIMenuItem
             //
@@ -1774,7 +1702,6 @@ namespace ServiceBusExplorer.Forms
             this.testQueueMDIMenuItem.Size = new System.Drawing.Size(313, 22);
             this.testQueueMDIMenuItem.Text = "Test Queue In MDI Mode";
             this.testQueueMDIMenuItem.ToolTipText = "Test the current queue in MDI mode.";
-            this.testQueueMDIMenuItem.Click += new System.EventHandler(this.testEntityInMDIMode_Click);
             //
             // toolStripSeparator34
             //
@@ -1808,7 +1735,6 @@ namespace ServiceBusExplorer.Forms
             this.queueReceiveMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.queueReceiveMessagesMenuItem.Text = "Receive Messages";
             this.queueReceiveMessagesMenuItem.ToolTipText = "Receive messages from the current queue.";
-            this.queueReceiveMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
             //
             // queueReceiveDeadletterQueueMessagesMenuItem
             //
@@ -1816,14 +1742,12 @@ namespace ServiceBusExplorer.Forms
             this.queueReceiveDeadletterQueueMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.queueReceiveDeadletterQueueMessagesMenuItem.Text = "Receive Dead-letter Queue Messages";
             this.queueReceiveDeadletterQueueMessagesMenuItem.ToolTipText = "Receive messages from the deadletter queue.";
-            this.queueReceiveDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
             //
             // queueReceiveTransferDeadletterQueueMessagesMenuItem
             //
             this.queueReceiveTransferDeadletterQueueMessagesMenuItem.Name = "queueReceiveTransferDeadletterQueueMessagesMenuItem";
             this.queueReceiveTransferDeadletterQueueMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.queueReceiveTransferDeadletterQueueMessagesMenuItem.Text = "Receive Transfer Dead-letter Queue Messages";
-            this.queueReceiveTransferDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
             //
             // queueReceiveToolStripSeparator
             //
@@ -1835,21 +1759,18 @@ namespace ServiceBusExplorer.Forms
             this.queuePurgeMessagesMenuItem.Name = "queuePurgeMessagesMenuItem";
             this.queuePurgeMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.queuePurgeMessagesMenuItem.Text = "Purge Messages";
-            this.queuePurgeMessagesMenuItem.Click += new System.EventHandler(this.purgeMessages_Click);
             //
             // queuePurgeDeadletterQueueMessagesMenuItem
             //
             this.queuePurgeDeadletterQueueMessagesMenuItem.Name = "queuePurgeDeadletterQueueMessagesMenuItem";
             this.queuePurgeDeadletterQueueMessagesMenuItem.Size = new System.Drawing.Size(313, 22);
             this.queuePurgeDeadletterQueueMessagesMenuItem.Text = "Purge Dead-letter Queue Messages";
-            this.queuePurgeDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.purgeDeadletterQueueMessages_Click);
             //
             // queuePurgeAllMenuItem
             //
             this.queuePurgeAllMenuItem.Name = "queuePurgeAllMenuItem";
             this.queuePurgeAllMenuItem.Size = new System.Drawing.Size(313, 22);
             this.queuePurgeAllMenuItem.Text = "Purge All Messages";
-            this.queuePurgeAllMenuItem.Click += new System.EventHandler(this.purgeAllMenuItem_Click);
             //
             // getQueueMessageSessionsSeparator
             //
@@ -1863,7 +1784,6 @@ namespace ServiceBusExplorer.Forms
             this.getQueueMessageSessionsMenuItem.Text = "Get Message Sessions";
             this.getQueueMessageSessionsMenuItem.ToolTipText = "Retrieves all message sessions whose session state was updated since lastUpdatedT" +
     "ime.";
-            this.getQueueMessageSessionsMenuItem.Click += new System.EventHandler(this.getMessageSessions_Click);
             //
             // topicsContextMenuStrip
             //
@@ -1891,7 +1811,6 @@ namespace ServiceBusExplorer.Forms
             this.createTopicMenuItem.Size = new System.Drawing.Size(169, 22);
             this.createTopicMenuItem.Text = "Create Topic";
             this.createTopicMenuItem.ToolTipText = "Create a new topic.";
-            this.createTopicMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteTopicsMenuItem
             //
@@ -1899,7 +1818,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteTopicsMenuItem.Size = new System.Drawing.Size(169, 22);
             this.deleteTopicsMenuItem.Text = "Delete Topics";
             this.deleteTopicsMenuItem.ToolTipText = "Delete all the topics in the current namespace.";
-            this.deleteTopicsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator38
             //
@@ -1926,7 +1844,6 @@ namespace ServiceBusExplorer.Forms
             this.filterTopicsMenuItem.Size = new System.Drawing.Size(169, 22);
             this.filterTopicsMenuItem.Text = "Filter Topics";
             this.filterTopicsMenuItem.ToolTipText = "Define a filter expression for topics.";
-            this.filterTopicsMenuItem.Click += new System.EventHandler(this.filterEntity_Click);
             //
             // toolStripSeparator39
             //
@@ -1939,7 +1856,6 @@ namespace ServiceBusExplorer.Forms
             this.exportTopicsMenuItem.Size = new System.Drawing.Size(169, 22);
             this.exportTopicsMenuItem.Text = "Export Topics";
             this.exportTopicsMenuItem.ToolTipText = "Export topics definition to file.";
-            this.exportTopicsMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator16
             //
@@ -1952,7 +1868,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem3.Size = new System.Drawing.Size(169, 22);
             this.expandSubTreeMenuItem3.Text = "Expand Subtree";
             this.expandSubTreeMenuItem3.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem3.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem3
             //
@@ -1960,7 +1875,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem3.Size = new System.Drawing.Size(169, 22);
             this.collapseSubTreeMenuItem3.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem3.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem3.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // toolStripSeparator71
             //
@@ -1983,14 +1897,12 @@ namespace ServiceBusExplorer.Forms
             this.messagesToolStripMenuItem.Name = "messagesToolStripMenuItem";
             this.messagesToolStripMenuItem.Size = new System.Drawing.Size(225, 22);
             this.messagesToolStripMenuItem.Text = "Messages";
-            this.messagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
             //
             // deadletterQueueMessagesToolStripMenuItem
             //
             this.deadletterQueueMessagesToolStripMenuItem.Name = "deadletterQueueMessagesToolStripMenuItem";
             this.deadletterQueueMessagesToolStripMenuItem.Size = new System.Drawing.Size(225, 22);
             this.deadletterQueueMessagesToolStripMenuItem.Text = "Dead-letter Queue Messages";
-            this.deadletterQueueMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
             //
             // toolStripSeparator72
             //
@@ -2002,7 +1914,6 @@ namespace ServiceBusExplorer.Forms
             this.allMessagesToolStripMenuItem.Name = "allMessagesToolStripMenuItem";
             this.allMessagesToolStripMenuItem.Size = new System.Drawing.Size(225, 22);
             this.allMessagesToolStripMenuItem.Text = "All Messages";
-            this.allMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
             //
             // eventGridTopicsContextMenuStrip
             //
@@ -2018,7 +1929,6 @@ namespace ServiceBusExplorer.Forms
             this.createEventGridTopicMenuItem.Size = new System.Drawing.Size(140, 22);
             this.createEventGridTopicMenuItem.Text = "Create Topic";
             this.createEventGridTopicMenuItem.ToolTipText = "Create a new topic.";
-            this.createEventGridTopicMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // relayServicesContextMenuStrip
             //
@@ -2042,7 +1952,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem15.Size = new System.Drawing.Size(168, 22);
             this.toolStripMenuItem15.Text = "Create Relay";
             this.toolStripMenuItem15.ToolTipText = "Create a new relay.";
-            this.toolStripMenuItem15.Click += new System.EventHandler(this.createEntity_Click);
             //
             // toolStripMenuItem16
             //
@@ -2050,7 +1959,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem16.Size = new System.Drawing.Size(168, 22);
             this.toolStripMenuItem16.Text = "Delete Relays";
             this.toolStripMenuItem16.ToolTipText = "Deletes all the services in the current namespace.";
-            this.toolStripMenuItem16.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator65
             //
@@ -2077,7 +1985,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem21.Size = new System.Drawing.Size(168, 22);
             this.toolStripMenuItem21.Text = "Export Relays";
             this.toolStripMenuItem21.ToolTipText = "Export relays definition to file.";
-            this.toolStripMenuItem21.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator24
             //
@@ -2090,7 +1997,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem11.Size = new System.Drawing.Size(168, 22);
             this.expandSubTreeMenuItem11.Text = "Expand Subtree";
             this.expandSubTreeMenuItem11.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem11.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem11
             //
@@ -2098,7 +2004,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem11.Size = new System.Drawing.Size(168, 22);
             this.collapseSubTreeMenuItem11.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem11.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem11.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // mainMenuStrip
             //
@@ -2139,7 +2044,6 @@ namespace ServiceBusExplorer.Forms
             this.folderCreateQueueMenuItem.Size = new System.Drawing.Size(162, 22);
             this.folderCreateQueueMenuItem.Text = "Create Queue";
             this.folderCreateQueueMenuItem.ToolTipText = "Create a new queue in the current path.";
-            this.folderCreateQueueMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // folderDeleteQueuesMenuItem
             //
@@ -2147,7 +2051,6 @@ namespace ServiceBusExplorer.Forms
             this.folderDeleteQueuesMenuItem.Size = new System.Drawing.Size(162, 22);
             this.folderDeleteQueuesMenuItem.Text = "Delete Queues";
             this.folderDeleteQueuesMenuItem.ToolTipText = "Deletes all queues in the current path.";
-            this.folderDeleteQueuesMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator1
             //
@@ -2160,7 +2063,6 @@ namespace ServiceBusExplorer.Forms
             this.folderExportQueuesMenuItem.Size = new System.Drawing.Size(162, 22);
             this.folderExportQueuesMenuItem.Text = "Export Queues";
             this.folderExportQueuesMenuItem.ToolTipText = "Export the definition of the queues in the current path to file.";
-            this.folderExportQueuesMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator22
             //
@@ -2173,7 +2075,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem9.Size = new System.Drawing.Size(162, 22);
             this.expandSubTreeMenuItem9.Text = "Expand Subtree";
             this.expandSubTreeMenuItem9.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem9.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem9
             //
@@ -2181,7 +2082,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem9.Size = new System.Drawing.Size(162, 22);
             this.collapseSubTreeMenuItem9.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem9.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem9.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // toolStripSeparator74
             //
@@ -2204,14 +2104,12 @@ namespace ServiceBusExplorer.Forms
             this.messagesToolStripMenuItem2.Name = "messagesToolStripMenuItem2";
             this.messagesToolStripMenuItem2.Size = new System.Drawing.Size(225, 22);
             this.messagesToolStripMenuItem2.Text = "Messages";
-            this.messagesToolStripMenuItem2.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
             //
             // deadletterMessagesToolStripMenuItem
             //
             this.deadletterMessagesToolStripMenuItem.Name = "deadletterMessagesToolStripMenuItem";
             this.deadletterMessagesToolStripMenuItem.Size = new System.Drawing.Size(225, 22);
             this.deadletterMessagesToolStripMenuItem.Text = "Dead-letter Queue Messages";
-            this.deadletterMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
             //
             // toolStripSeparator77
             //
@@ -2223,7 +2121,6 @@ namespace ServiceBusExplorer.Forms
             this.allToolStripMenuItem.Name = "allToolStripMenuItem";
             this.allToolStripMenuItem.Size = new System.Drawing.Size(225, 22);
             this.allToolStripMenuItem.Text = "All Messages";
-            this.allToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
             //
             // topicFolderContextMenuStrip
             //
@@ -2247,7 +2144,6 @@ namespace ServiceBusExplorer.Forms
             this.folderCreateTopicMenuItem.Size = new System.Drawing.Size(162, 22);
             this.folderCreateTopicMenuItem.Text = "Create Topic";
             this.folderCreateTopicMenuItem.ToolTipText = "Create a new topic in the specified path.";
-            this.folderCreateTopicMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // folderDeleteTopicsMenuItem
             //
@@ -2255,7 +2151,6 @@ namespace ServiceBusExplorer.Forms
             this.folderDeleteTopicsMenuItem.Size = new System.Drawing.Size(162, 22);
             this.folderDeleteTopicsMenuItem.Text = "Delete Topics";
             this.folderDeleteTopicsMenuItem.ToolTipText = "Delete all topics in the current path.";
-            this.folderDeleteTopicsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator13
             //
@@ -2268,7 +2163,6 @@ namespace ServiceBusExplorer.Forms
             this.folderExportTopicsMenuItem.Size = new System.Drawing.Size(162, 22);
             this.folderExportTopicsMenuItem.Text = "Export Topics";
             this.folderExportTopicsMenuItem.ToolTipText = "Export the definition of the topics in the current path to file.";
-            this.folderExportTopicsMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator23
             //
@@ -2281,7 +2175,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem10.Size = new System.Drawing.Size(162, 22);
             this.expandSubTreeMenuItem10.Text = "Expand Subtree";
             this.expandSubTreeMenuItem10.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem10.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem10
             //
@@ -2289,7 +2182,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem10.Size = new System.Drawing.Size(162, 22);
             this.collapseSubTreeMenuItem10.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem10.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem10.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // toolStripSeparator78
             //
@@ -2312,14 +2204,12 @@ namespace ServiceBusExplorer.Forms
             this.messagesToolStripMenuItem3.Name = "messagesToolStripMenuItem3";
             this.messagesToolStripMenuItem3.Size = new System.Drawing.Size(225, 22);
             this.messagesToolStripMenuItem3.Text = "Messages";
-            this.messagesToolStripMenuItem3.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
             //
             // deadletterQueueMessagesToolStripMenuItem2
             //
             this.deadletterQueueMessagesToolStripMenuItem2.Name = "deadletterQueueMessagesToolStripMenuItem2";
             this.deadletterQueueMessagesToolStripMenuItem2.Size = new System.Drawing.Size(225, 22);
             this.deadletterQueueMessagesToolStripMenuItem2.Text = "Dead-letter Queue Messages";
-            this.deadletterQueueMessagesToolStripMenuItem2.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
             //
             // toolStripSeparator79
             //
@@ -2331,7 +2221,6 @@ namespace ServiceBusExplorer.Forms
             this.allMessagesToolStripMenuItem2.Name = "allMessagesToolStripMenuItem2";
             this.allMessagesToolStripMenuItem2.Size = new System.Drawing.Size(225, 22);
             this.allMessagesToolStripMenuItem2.Text = "All Messages";
-            this.allMessagesToolStripMenuItem2.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
             //
             // relayFolderContextMenuStrip
             //
@@ -2348,7 +2237,6 @@ namespace ServiceBusExplorer.Forms
             this.expandSubTreeMenuItem12.Size = new System.Drawing.Size(162, 22);
             this.expandSubTreeMenuItem12.Text = "Expand Subtree";
             this.expandSubTreeMenuItem12.ToolTipText = "Expand the subtree.";
-            this.expandSubTreeMenuItem12.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseSubTreeMenuItem12
             //
@@ -2356,7 +2244,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseSubTreeMenuItem12.Size = new System.Drawing.Size(162, 22);
             this.collapseSubTreeMenuItem12.Text = "Collapse Subtree";
             this.collapseSubTreeMenuItem12.ToolTipText = "Collapse the subtree.";
-            this.collapseSubTreeMenuItem12.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // notificationHubContextMenuStrip
             //
@@ -2379,7 +2266,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteNotificationHubMenuItem.Size = new System.Drawing.Size(224, 22);
             this.deleteNotificationHubMenuItem.Text = "Delete Notification Hub";
             this.deleteNotificationHubMenuItem.ToolTipText = "Delete the current notification hub.";
-            this.deleteNotificationHubMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // refreshNotificationHubMenuItem
             //
@@ -2401,7 +2287,6 @@ namespace ServiceBusExplorer.Forms
             this.exportNotificationHubMenuItem.Size = new System.Drawing.Size(224, 22);
             this.exportNotificationHubMenuItem.Text = "Export Notification Hub";
             this.exportNotificationHubMenuItem.ToolTipText = "Export notification hub definition to file.";
-            this.exportNotificationHubMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator44
             //
@@ -2414,7 +2299,6 @@ namespace ServiceBusExplorer.Forms
             this.copyUrlNotificationHubMenuItem.Size = new System.Drawing.Size(224, 22);
             this.copyUrlNotificationHubMenuItem.Text = "Copy Notification Hub URL";
             this.copyUrlNotificationHubMenuItem.ToolTipText = "Copy the notification hub URL to the clipboard.";
-            this.copyUrlNotificationHubMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // toolStripSeparator26
             //
@@ -2427,7 +2311,6 @@ namespace ServiceBusExplorer.Forms
             this.getRegistrationsNotificationHubMenuItem.Size = new System.Drawing.Size(224, 22);
             this.getRegistrationsNotificationHubMenuItem.Text = "Get Registrations";
             this.getRegistrationsNotificationHubMenuItem.ToolTipText = "Gets the registrations of the current notification hub.";
-            this.getRegistrationsNotificationHubMenuItem.Click += new System.EventHandler(this.getRegistrationsNotificationHubMenuItem_Click);
             //
             // notificationHubsContextMenuStrip
             //
@@ -2451,7 +2334,6 @@ namespace ServiceBusExplorer.Forms
             this.createNotificationHubMenuItem.Size = new System.Drawing.Size(229, 22);
             this.createNotificationHubMenuItem.Text = "Create Notification Hub";
             this.createNotificationHubMenuItem.ToolTipText = "Create a new notification hub.";
-            this.createNotificationHubMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteNotificationHubsMenuItem
             //
@@ -2459,7 +2341,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteNotificationHubsMenuItem.Size = new System.Drawing.Size(229, 22);
             this.deleteNotificationHubsMenuItem.Text = "Delete Notification Hubs";
             this.deleteNotificationHubsMenuItem.ToolTipText = "Deletes all notification hubs in the current namespace.";
-            this.deleteNotificationHubsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator17
             //
@@ -2486,7 +2367,6 @@ namespace ServiceBusExplorer.Forms
             this.exportNotificationHubsMenuItem.Size = new System.Drawing.Size(229, 22);
             this.exportNotificationHubsMenuItem.Text = "Export Notification Hubs";
             this.exportNotificationHubsMenuItem.ToolTipText = "Export notification hubs definition to file.";
-            this.exportNotificationHubsMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator45
             //
@@ -2499,7 +2379,6 @@ namespace ServiceBusExplorer.Forms
             this.expandNotificationHubMenuItem.Size = new System.Drawing.Size(229, 22);
             this.expandNotificationHubMenuItem.Text = "Expand Subtree";
             this.expandNotificationHubMenuItem.ToolTipText = "Expand the subtree.";
-            this.expandNotificationHubMenuItem.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // collapseNotificationHubMenuItem
             //
@@ -2507,7 +2386,6 @@ namespace ServiceBusExplorer.Forms
             this.collapseNotificationHubMenuItem.Size = new System.Drawing.Size(229, 22);
             this.collapseNotificationHubMenuItem.Text = "Collapse Subtree";
             this.collapseNotificationHubMenuItem.ToolTipText = "Collapse the subtree.";
-            this.collapseNotificationHubMenuItem.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // eventHubContextMenuStrip
             //
@@ -2537,7 +2415,6 @@ namespace ServiceBusExplorer.Forms
             this.changeStatusEventHubMenuItem.Size = new System.Drawing.Size(208, 22);
             this.changeStatusEventHubMenuItem.Text = "Change Status Event Hub";
             this.changeStatusEventHubMenuItem.ToolTipText = "Change the status of the current event hub.";
-            this.changeStatusEventHubMenuItem.Click += new System.EventHandler(this.changeStatusEntity_Click);
             //
             // deleteEventHubMenuItem
             //
@@ -2545,7 +2422,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteEventHubMenuItem.Size = new System.Drawing.Size(208, 22);
             this.deleteEventHubMenuItem.Text = "Delete Event Hub";
             this.deleteEventHubMenuItem.ToolTipText = "Delete the current event hub.";
-            this.deleteEventHubMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // refreshEventHubMenuItem
             //
@@ -2567,7 +2443,6 @@ namespace ServiceBusExplorer.Forms
             this.exportEventHubMenuItem.Size = new System.Drawing.Size(208, 22);
             this.exportEventHubMenuItem.Text = "Export Event Hub";
             this.exportEventHubMenuItem.ToolTipText = "Export event hub definition to file.";
-            this.exportEventHubMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator50
             //
@@ -2580,7 +2455,6 @@ namespace ServiceBusExplorer.Forms
             this.createConsumerGroupMenuItem.Size = new System.Drawing.Size(208, 22);
             this.createConsumerGroupMenuItem.Text = "Create Consumer Group";
             this.createConsumerGroupMenuItem.ToolTipText = "Create a new  consumer group for the current event hub.";
-            this.createConsumerGroupMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteConsumerGroupsMenuItem
             //
@@ -2588,7 +2462,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteConsumerGroupsMenuItem.Size = new System.Drawing.Size(208, 22);
             this.deleteConsumerGroupsMenuItem.Text = "Delete Consumer Groups";
             this.deleteConsumerGroupsMenuItem.ToolTipText = "Delete all consumer groups for the current event hub.";
-            this.deleteConsumerGroupsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator51
             //
@@ -2601,7 +2474,6 @@ namespace ServiceBusExplorer.Forms
             this.copyEventHubUrlMenuItem.Size = new System.Drawing.Size(208, 22);
             this.copyEventHubUrlMenuItem.Text = "Copy Event Hub URL";
             this.copyEventHubUrlMenuItem.ToolTipText = "Copy the topic URL to the clipboard.";
-            this.copyEventHubUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // toolStripSeparator52
             //
@@ -2614,7 +2486,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem11.Size = new System.Drawing.Size(208, 22);
             this.toolStripMenuItem11.Text = "Expand Subtree";
             this.toolStripMenuItem11.ToolTipText = "Expand the subtree.";
-            this.toolStripMenuItem11.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // toolStripMenuItem12
             //
@@ -2622,7 +2493,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem12.Size = new System.Drawing.Size(208, 22);
             this.toolStripMenuItem12.Text = "Collapse Subtree";
             this.toolStripMenuItem12.ToolTipText = "Collapse the subtree.";
-            this.toolStripMenuItem12.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // toolStripSeparator53
             //
@@ -2659,7 +2529,6 @@ namespace ServiceBusExplorer.Forms
             this.createEventHubMenuItem.Size = new System.Drawing.Size(195, 22);
             this.createEventHubMenuItem.Text = "Create Event Hub";
             this.createEventHubMenuItem.ToolTipText = "Create a new event hub.";
-            this.createEventHubMenuItem.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteEventHubsMenuItem
             //
@@ -2667,7 +2536,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteEventHubsMenuItem.Size = new System.Drawing.Size(195, 22);
             this.deleteEventHubsMenuItem.Text = "Delete Event Hubs";
             this.deleteEventHubsMenuItem.ToolTipText = "Deletes all event hubs in the current namespace.";
-            this.deleteEventHubsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator30
             //
@@ -2694,7 +2562,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem4.Size = new System.Drawing.Size(195, 22);
             this.toolStripMenuItem4.Text = "Export Event Hubs";
             this.toolStripMenuItem4.ToolTipText = "Export event hubs definition to file.";
-            this.toolStripMenuItem4.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator48
             //
@@ -2707,7 +2574,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem5.Size = new System.Drawing.Size(195, 22);
             this.toolStripMenuItem5.Text = "Expand Subtree";
             this.toolStripMenuItem5.ToolTipText = "Expand the subtree.";
-            this.toolStripMenuItem5.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // toolStripMenuItem6
             //
@@ -2715,7 +2581,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem6.Size = new System.Drawing.Size(195, 22);
             this.toolStripMenuItem6.Text = "Collapse Subtree";
             this.toolStripMenuItem6.ToolTipText = "Collapse the subtree.";
-            this.toolStripMenuItem6.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // consumerGroupsContextMenuStrip
             //
@@ -2737,7 +2602,6 @@ namespace ServiceBusExplorer.Forms
             this.createConsumerGroupMenuItem1.Size = new System.Drawing.Size(231, 22);
             this.createConsumerGroupMenuItem1.Text = "Create Consumer Group";
             this.createConsumerGroupMenuItem1.ToolTipText = "Create a new  consumer group for the current event hub.";
-            this.createConsumerGroupMenuItem1.Click += new System.EventHandler(this.createEntity_Click);
             //
             // deleteConsumerGroupsMenuItem1
             //
@@ -2745,7 +2609,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteConsumerGroupsMenuItem1.Size = new System.Drawing.Size(231, 22);
             this.deleteConsumerGroupsMenuItem1.Text = "Delete Consumer Groups";
             this.deleteConsumerGroupsMenuItem1.ToolTipText = "Delete all consumer groups for the current event hub.";
-            this.deleteConsumerGroupsMenuItem1.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator55
             //
@@ -2772,7 +2635,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem10.Size = new System.Drawing.Size(231, 22);
             this.toolStripMenuItem10.Text = "Expand Subtree";
             this.toolStripMenuItem10.ToolTipText = "Expand the subtree.";
-            this.toolStripMenuItem10.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // toolStripMenuItem13
             //
@@ -2780,7 +2642,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem13.Size = new System.Drawing.Size(231, 22);
             this.toolStripMenuItem13.Text = "Collapse Subtree";
             this.toolStripMenuItem13.ToolTipText = "Collapse the subtree.";
-            this.toolStripMenuItem13.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // partitionContextMenuStrip
             //
@@ -2815,7 +2676,6 @@ namespace ServiceBusExplorer.Forms
             this.copyPartitionUrlMenuItem.Size = new System.Drawing.Size(200, 22);
             this.copyPartitionUrlMenuItem.Text = "Copy Partition URL";
             this.copyPartitionUrlMenuItem.ToolTipText = "Copy the partition URL to the clipboard.";
-            this.copyPartitionUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // toolStripSeparator54
             //
@@ -2874,7 +2734,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem8.Size = new System.Drawing.Size(185, 22);
             this.toolStripMenuItem8.Text = "Expand Subtree";
             this.toolStripMenuItem8.ToolTipText = "Expand the subtree.";
-            this.toolStripMenuItem8.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // toolStripMenuItem9
             //
@@ -2882,7 +2741,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem9.Size = new System.Drawing.Size(185, 22);
             this.toolStripMenuItem9.Text = "Collapse Subtree";
             this.toolStripMenuItem9.ToolTipText = "Collapse the subtree.";
-            this.toolStripMenuItem9.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // consumerGroupContextMenuStrip
             //
@@ -2908,7 +2766,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteConsumerGroupMenuItem.Size = new System.Drawing.Size(246, 22);
             this.deleteConsumerGroupMenuItem.Text = "Delete Consumer Group";
             this.deleteConsumerGroupMenuItem.ToolTipText = "Delete the current consumer group.";
-            this.deleteConsumerGroupMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // refreshConsumerGroupMenuItem
             //
@@ -2930,7 +2787,6 @@ namespace ServiceBusExplorer.Forms
             this.getPartitionDataMenuItem.Size = new System.Drawing.Size(246, 22);
             this.getPartitionDataMenuItem.Text = "Get Partition Data";
             this.getPartitionDataMenuItem.ToolTipText = "Get partition data for the current event hub .";
-            this.getPartitionDataMenuItem.Click += new System.EventHandler(this.getPartitionDataMenuItem_Click);
             //
             // toolStripSeparator66
             //
@@ -2943,7 +2799,6 @@ namespace ServiceBusExplorer.Forms
             this.copyConsumerGroupUrlMenuItem.Size = new System.Drawing.Size(246, 22);
             this.copyConsumerGroupUrlMenuItem.Text = "Copy Consumer Group URL";
             this.copyConsumerGroupUrlMenuItem.ToolTipText = "Copy the consumer group URL to the clipboard.";
-            this.copyConsumerGroupUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // toolStripSeparator61
             //
@@ -2956,7 +2811,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem17.Size = new System.Drawing.Size(246, 22);
             this.toolStripMenuItem17.Text = "Expand Subtree";
             this.toolStripMenuItem17.ToolTipText = "Expand the subtree.";
-            this.toolStripMenuItem17.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // toolStripMenuItem18
             //
@@ -2964,7 +2818,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem18.Size = new System.Drawing.Size(246, 22);
             this.toolStripMenuItem18.Text = "Collapse Subtree";
             this.toolStripMenuItem18.ToolTipText = "Collapse the subtree.";
-            this.toolStripMenuItem18.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // toolStripSeparator62
             //
@@ -3012,7 +2865,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem1.Size = new System.Drawing.Size(162, 22);
             this.toolStripMenuItem1.Text = "Create Relay";
             this.toolStripMenuItem1.ToolTipText = "Create a new relay in the current path.";
-            this.toolStripMenuItem1.Click += new System.EventHandler(this.createEntity_Click);
             //
             // toolStripMenuItem2
             //
@@ -3020,7 +2872,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem2.Size = new System.Drawing.Size(162, 22);
             this.toolStripMenuItem2.Text = "Delete Relays";
             this.toolStripMenuItem2.ToolTipText = "Deletes all relays in the current path.";
-            this.toolStripMenuItem2.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // toolStripSeparator63
             //
@@ -3033,7 +2884,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem3.Size = new System.Drawing.Size(162, 22);
             this.toolStripMenuItem3.Text = "Export Relays";
             this.toolStripMenuItem3.ToolTipText = "Export the definition of the relays in the current path to file.";
-            this.toolStripMenuItem3.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // toolStripSeparator64
             //
@@ -3046,7 +2896,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem7.Size = new System.Drawing.Size(162, 22);
             this.toolStripMenuItem7.Text = "Expand Subtree";
             this.toolStripMenuItem7.ToolTipText = "Expand the subtree.";
-            this.toolStripMenuItem7.Click += new System.EventHandler(this.expandEntity_Click);
             //
             // toolStripMenuItem14
             //
@@ -3054,7 +2903,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem14.Size = new System.Drawing.Size(162, 22);
             this.toolStripMenuItem14.Text = "Collapse Subtree";
             this.toolStripMenuItem14.ToolTipText = "Collapse the subtree.";
-            this.toolStripMenuItem14.Click += new System.EventHandler(this.collapseEntity_Click);
             //
             // relayContextMenuStrip
             //
@@ -3078,7 +2926,6 @@ namespace ServiceBusExplorer.Forms
             this.deleteRelayMenuItem.Size = new System.Drawing.Size(198, 22);
             this.deleteRelayMenuItem.Text = "Delete Relay";
             this.deleteRelayMenuItem.ToolTipText = "Delete the current relay.";
-            this.deleteRelayMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
             //
             // refreshRelayMenuItem
             //
@@ -3100,7 +2947,6 @@ namespace ServiceBusExplorer.Forms
             this.exportRelayMenuItem.Size = new System.Drawing.Size(198, 22);
             this.exportRelayMenuItem.Text = "Export Relay";
             this.exportRelayMenuItem.ToolTipText = "Export relay definition to file.";
-            this.exportRelayMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
             //
             // relayToolStripSeparator2
             //
@@ -3113,7 +2959,6 @@ namespace ServiceBusExplorer.Forms
             this.copyRelayUrlMenuItem.Size = new System.Drawing.Size(198, 22);
             this.copyRelayUrlMenuItem.Text = "Copy Relay URL";
             this.copyRelayUrlMenuItem.ToolTipText = "Copy the relay URL to the clipboard.";
-            this.copyRelayUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
             //
             // toolStripSeparator69
             //
@@ -3126,7 +2971,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem27.Size = new System.Drawing.Size(198, 22);
             this.toolStripMenuItem27.Text = "Test Relay In SDI Mode";
             this.toolStripMenuItem27.ToolTipText = "Test the current relay in SDI mode.";
-            this.toolStripMenuItem27.Click += new System.EventHandler(this.testEntityInSDIMode_Click);
             //
             // toolStripMenuItem28
             //
@@ -3134,7 +2978,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem28.Size = new System.Drawing.Size(198, 22);
             this.toolStripMenuItem28.Text = "Test Relay In MDI Mode";
             this.toolStripMenuItem28.ToolTipText = "Test the current relay in MDI mode.";
-            this.toolStripMenuItem28.Click += new System.EventHandler(this.testEntityInMDIMode_Click);
             //
             // linkLabelNewVersionAvailable
             //
@@ -3150,7 +2993,6 @@ namespace ServiceBusExplorer.Forms
             this.linkLabelNewVersionAvailable.TabIndex = 1;
             this.linkLabelNewVersionAvailable.TabStop = true;
             this.linkLabelNewVersionAvailable.Text = "New Version Available";
-            this.linkLabelNewVersionAvailable.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.linkLabelNewVersionAvailable_LinkClicked);
             //
             // panelTreeView
             //
@@ -3188,9 +3030,7 @@ namespace ServiceBusExplorer.Forms
             this.serviceBusTreeView.SelectedImageIndex = 0;
             this.serviceBusTreeView.Size = new System.Drawing.Size(362, 513);
             this.serviceBusTreeView.TabIndex = 0;
-            this.serviceBusTreeView.BeforeExpand += new System.Windows.Forms.TreeViewCancelEventHandler(this.serviceBusTreeView_BeforeExpand);
             this.serviceBusTreeView.NodeMouseClick += new System.Windows.Forms.TreeNodeMouseClickEventHandler(this.serviceBusTreeView_NodeMouseClick);
-            this.serviceBusTreeView.KeyDown += new System.Windows.Forms.KeyEventHandler(this.serviceBusTreeView_KeyDown);
             //
             // filterPanel
             //
@@ -3297,7 +3137,6 @@ namespace ServiceBusExplorer.Forms
             this.lstLog.SelectionMode = System.Windows.Forms.SelectionMode.MultiExtended;
             this.lstLog.Size = new System.Drawing.Size(1374, 180);
             this.lstLog.TabIndex = 0;
-            this.lstLog.KeyDown += new System.Windows.Forms.KeyEventHandler(this.lstLog_KeyDown);
             this.lstLog.Leave += new System.EventHandler(this.lstLog_Leave);
             //
             // toolStripSeparator80
