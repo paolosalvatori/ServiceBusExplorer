@@ -74,16 +74,21 @@ namespace ServiceBusExplorer.ServiceBus.Helpers
                 Stopwatch stopwatch = new Stopwatch();
                 stopwatch.Start();
 
-                long totalMessagesPurged;
+                long totalMessagesPurged = 0;
+                long remainingMessages = 0;
+                for (var attempt = 0; attempt < 3; ++attempt)
+                {
+                    if (!purgeDeadLetterQueueInstead && this.EntityRequiresSession(entity))
+                        totalMessagesPurged += await this.PurgeSessionEntity(entity).ConfigureAwait(false);
+                    else
+                        totalMessagesPurged += await this.PurgeNonSessionEntity(entity, purgeDeadLetterQueueInstead).ConfigureAwait(false);
 
-                if (!purgeDeadLetterQueueInstead && this.EntityRequiresSession(entity))
-                {
-                    totalMessagesPurged = await this.PurgeSessionEntity(entity).ConfigureAwait(false);
+                    remainingMessages = await GetMessageCount(entity, purgeDeadLetterQueueInstead).ConfigureAwait(false);
+                    if (remainingMessages == 0) break;
                 }
-                else
-                {
-                    totalMessagesPurged = await this.PurgeNonSessionEntity(entity, purgeDeadLetterQueueInstead).ConfigureAwait(false);
-                }
+
+                if (remainingMessages > 0)
+                    throw new InvalidOperationException($"Purge incomplete for [{GetEntityPath(entity)}]{(purgeDeadLetterQueueInstead ? " dead-letter queue" : string.Empty)}: [{totalMessagesPurged}] messages received and deleted, but [{remainingMessages}] messages remain after three attempts. Messages may be locked, deferred, or new messages may still be arriving.");
 
                 stopwatch.Stop();
 
@@ -98,51 +103,61 @@ namespace ServiceBusExplorer.ServiceBus.Helpers
 
         private async Task<long> PurgeSessionEntity(TEntity entity)
         {
+            var receiveDuration = Stopwatch.StartNew();
             long totalMessagesPurged = 0;
             var consecutiveSessionTimeOuts = 0;
-            long messagesToPurgeCount = await GetMessageCount(entity, deadLetterQueueData: false)
-                .ConfigureAwait(false);
-
             var client = serviceBusHelper.CreateServiceBusClient();
 
             try
             {
                 const int enoughZeroReceives = 3;
 
-                while (consecutiveSessionTimeOuts < enoughZeroReceives && totalMessagesPurged < messagesToPurgeCount)
+                while (consecutiveSessionTimeOuts < enoughZeroReceives)
                 {
-                    var sessionReceiver = await CreateServiceBusSessionReceiver(entity,
+                    EnsureReceiveDeadline(entity, receiveDuration);
+                    ServiceBusSessionReceiver sessionReceiver;
+                    try
+                    {
+                        sessionReceiver = await CreateServiceBusSessionReceiver(entity,
                             client,
                             purgeDeadLetterQueueInstead: false)
                         .ConfigureAwait(false);
-
-                    var consecutiveZeroBatchReceives = 0;
-
-                    while (consecutiveZeroBatchReceives < enoughZeroReceives
-                        && totalMessagesPurged < messagesToPurgeCount)
+                    }
+                    catch (Exception ex) when (ex is TimeoutException ||
+                        (ex is ServiceBusException serviceBusException && serviceBusException.Reason == ServiceBusFailureReason.ServiceTimeout))
                     {
-                        var messages = await sessionReceiver.ReceiveMessagesAsync(
-                            maxMessages: 1000,
-                            maxWaitTime: TimeSpan.FromMilliseconds(1000))
-                            .ConfigureAwait(false);
-
-                        if (messages != null && messages.Any())
-                        {
-                            Interlocked.Add(ref totalMessagesPurged, messages.Count());
-                            consecutiveZeroBatchReceives = 0;
-                        }
-                        else
-                        {
-                            ++consecutiveZeroBatchReceives;
-                        }
+                        ++consecutiveSessionTimeOuts;
+                        continue;
                     }
 
-                    await sessionReceiver.CloseAsync().ConfigureAwait(false);
+                    consecutiveSessionTimeOuts = 0;
+                    try
+                    {
+                        var consecutiveZeroBatchReceives = 0;
+                        while (consecutiveZeroBatchReceives < enoughZeroReceives)
+                        {
+                            EnsureReceiveDeadline(entity, receiveDuration);
+                            var messages = await sessionReceiver.ReceiveMessagesAsync(
+                                maxMessages: 1000,
+                                maxWaitTime: TimeSpan.FromSeconds(1))
+                                .ConfigureAwait(false);
+
+                            if (messages != null && messages.Any())
+                            {
+                                totalMessagesPurged += messages.Count;
+                                consecutiveZeroBatchReceives = 0;
+                            }
+                            else
+                            {
+                                ++consecutiveZeroBatchReceives;
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        await sessionReceiver.CloseAsync().ConfigureAwait(false);
+                    }
                 }
-            }
-            catch (TimeoutException)
-            {
-                ++consecutiveSessionTimeOuts;
             }
             finally
             {
@@ -155,32 +170,16 @@ namespace ServiceBusExplorer.ServiceBus.Helpers
         private async Task<long> PurgeNonSessionEntity(TEntity entity, bool purgeDeadLetterQueueInstead)
         {
             long messagesToPurgeCount = await GetMessageCount(entity, purgeDeadLetterQueueInstead).ConfigureAwait(false);
-            long purgedMessagesCount = 0;
-            var messageCount = messagesToPurgeCount;
-            var retries = 0;
-
-            // Sometimes it does not start polling or quits polling while not done
-            while (purgedMessagesCount < messagesToPurgeCount && messageCount >= 1 && retries < 3)
-            {
-                purgedMessagesCount += await DoPurgeNonSessionEntity(entity,
-                    messagesToPurgeCount: messagesToPurgeCount,
-                    purgeDeadLetterSubqueueInstead: purgeDeadLetterQueueInstead
-                    )
-                    .ConfigureAwait(false);
-
-                messageCount = await GetMessageCount(entity, purgeDeadLetterQueueInstead).ConfigureAwait(false);
-                ++retries;
-            }
-
-            return purgedMessagesCount;
+            // Runtime counts are only a concurrency hint, never a receive limit.
+            return await DoPurgeNonSessionEntity(entity, messagesToPurgeCount, purgeDeadLetterQueueInstead).ConfigureAwait(false);
         }
 
         private async Task<long> DoPurgeNonSessionEntity(TEntity entity, long messagesToPurgeCount, bool purgeDeadLetterSubqueueInstead)
         {
+            var receiveDuration = Stopwatch.StartNew();
             long totalMessagesPurged = 0;
-            var taskCount = Math.Min((int)messagesToPurgeCount / 1000 + 1, 20);
+            var taskCount = (int)Math.Min(messagesToPurgeCount / 1000 + 1, 20);
             var tasks = new Task[taskCount];
-            var quit = false;  // This instance controls all the receiving tasks
 
             var client = serviceBusHelper.CreateServiceBusClient();
 
@@ -197,13 +196,14 @@ namespace ServiceBusExplorer.ServiceBus.Helpers
                             var consecutiveZeroBatchReceives = 0;
                             const int enoughZeroBatchReceives = 3;
 
-                            while (!quit && Interlocked.Read(ref totalMessagesPurged) < messagesToPurgeCount)
+                            while (consecutiveZeroBatchReceives < enoughZeroBatchReceives)
                             {
+                                EnsureReceiveDeadline(entity, receiveDuration);
                                 IEnumerable<ServiceBusReceivedMessage> messages;
 
                                 messages = await receiver.ReceiveMessagesAsync(
                                     maxMessages: 1000,
-                                    maxWaitTime: TimeSpan.FromMilliseconds(20000 * (consecutiveZeroBatchReceives + 1)))
+                                    maxWaitTime: TimeSpan.FromSeconds(5))
                                    .ConfigureAwait(false);
 
                                 // ReSharper disable once PossibleMultipleEnumeration
@@ -212,12 +212,11 @@ namespace ServiceBusExplorer.ServiceBus.Helpers
                                     // ReSharper disable once PossibleMultipleEnumeration
                                     long messageCount = messages.Count();
                                     Interlocked.Add(ref totalMessagesPurged, messageCount);
+                                    consecutiveZeroBatchReceives = 0;
                                 }
                                 else
                                 {
                                     ++consecutiveZeroBatchReceives;
-                                    if (consecutiveZeroBatchReceives >= enoughZeroBatchReceives)
-                                        quit = true;
                                 }
                             }
                         }
@@ -239,6 +238,13 @@ namespace ServiceBusExplorer.ServiceBus.Helpers
             }
 
             return totalMessagesPurged;
+        }
+
+        private void EnsureReceiveDeadline(TEntity entity, Stopwatch receiveDuration)
+        {
+            // Continuous publishing must not turn a purge into an endless receive loop.
+            if (receiveDuration.Elapsed >= TimeSpan.FromMinutes(5))
+                throw new TimeoutException($"Purge incomplete for [{GetEntityPath(entity)}]: the receive operation did not become idle within five minutes. Stop publishers and retry.");
         }
 
         protected abstract Task<long> GetMessageCount(TEntity entity, bool deadLetterQueueData);

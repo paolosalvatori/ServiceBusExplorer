@@ -98,7 +98,7 @@ namespace ServiceBusExplorer.ServiceBus.Helpers
         ///  Dispose of the returned ServiceBusClient object by calling DisposeAsync().
         /// </summary>
         /// <returns>An Azure.Messaging.ServiceBus.ServiceBusClient</returns>
-        public ServiceBusClient CreateServiceBusClient(bool enableCrossEntityTransactions = false)
+        public virtual ServiceBusClient CreateServiceBusClient(bool enableCrossEntityTransactions = false)
         {
             if (DataPlaneUnavailableReason != null) throw new NotSupportedException(DataPlaneUnavailableReason);
             var endpoint = IsEntra ? DataPlaneEndpoint : ServiceBusConnectionStringProperties.Parse(ConnectionString).Endpoint;
