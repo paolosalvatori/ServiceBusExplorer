@@ -200,6 +200,9 @@ The Service Bus Explorer 2.1.0 can be used with the Service Bus for Windows Serv
 # Documentation
 [Here](./docs/documentation.md) you can find the tool documentation and a log of the features implemented over time.
 
+The [.NET 11 desktop migration](https://github.com/paolosalvatori/ServiceBusExplorer/issues/863) is tracked in issue #863.
+
+
 # Alternative Service Bus Management Tools
 Service Bus Explorer is only one of the management tools available for Azure Service Bus.
 
