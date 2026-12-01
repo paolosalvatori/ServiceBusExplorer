@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using Azure.Messaging.ServiceBus;
 using Microsoft.ServiceBus.Messaging;
+using Newtonsoft.Json.Linq;
 using ServiceBusExplorer.Controls;
 using ServiceBusExplorer.Forms;
 using ServiceBusExplorer.Helpers;
@@ -117,6 +118,76 @@ namespace ServiceBusExplorer.Tests.Controls
             });
         }
 
+        [Fact]
+        public void FilterDialogAppliesTypedPathAndSynchronizesInlineText()
+        {
+            RunUi(async host =>
+            {
+                using var header = new Panel();
+                var date = new PictureBox();
+                header.Controls.Add(date);
+                var grid = new DataGridView { AutoGenerateColumns = false, AllowUserToAddRows = false };
+                grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BrokeredMessage.MessageId) });
+                host.Controls.Add(grid);
+                using var binding = new BindingSource();
+                using var first = new BrokeredMessage { MessageId = "first" };
+                using var second = new BrokeredMessage { MessageId = "second" };
+                using var filter = new MessageListFilter(date, binding, grid, true,
+                    (row, _) => new JObject { ["a.b"] = row.MessageId }.ToString(), (_, __) => { }, () => { });
+                await filter.SetMessages(new[] { first, second });
+                WithDialog<BodyFilterForm>(host, filter.EditCriteria, form =>
+                {
+                    Find<TextBox>(form, "freeText").Text = "SECOND";
+                    Find<ComboBox>(form, "jsonPath").Text = "['a.b']";
+                    Find<TextBox>(form, "jsonValue").Text = "cond";
+                    Find<Button>(form, "apply").PerformClick();
+                });
+                await Until(() => binding.Count == 1 && binding[0] == second);
+                Assert.Equal("SECOND", Find<TextBox>(header, "bodySearch").Text);
+                WithDialog<BodyFilterForm>(host, filter.EditCriteria, form =>
+                {
+                    Assert.Equal("['a.b']", Find<ComboBox>(form, "jsonPath").Text);
+                    Find<Button>(form, "clear").PerformClick();
+                });
+                Assert.Empty(Find<TextBox>(header, "bodySearch").Text);
+                Assert.Equal(new[] { first, second }, binding.Cast<BrokeredMessage>().ToArray());
+            });
+        }
+
+        [Fact]
+        public void ReasonOnlySearchKeepsConfirmedRemovalsOutOfTheLoadedList()
+        {
+            RunUi(async host =>
+            {
+                using var header = new Panel();
+                var date = new PictureBox();
+                header.Controls.Add(date);
+                var grid = new DataGridView { AutoGenerateColumns = false, AllowUserToAddRows = false };
+                grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BrokeredMessage.MessageId) });
+                host.Controls.Add(grid);
+                using var binding = new BindingSource();
+                BrokeredMessage Row(long sequence, string reason) => ServiceBusReceivedMessageAdapter.ToBrokeredMessage(
+                    ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("payload"),
+                        messageId: reason, sequenceNumber: sequence, lockTokenGuid: Guid.NewGuid(),
+                        properties: new Dictionary<string, object> { ["DeadLetterReason"] = reason }));
+                using var expired = Row(11, "Expired");
+                using var other = Row(12, "Other");
+                var reads = 0;
+                using var filter = new MessageListFilter(date, binding, grid, true,
+                    (_, __) => { reads++; return ""; }, (_, __) => { }, () => { });
+                var search = Find<TextBox>(header, "reasonSearch");
+                search.Text = "EXPIR";
+                await filter.SetMessages(new[] { expired, other });
+                Assert.Same(expired, Assert.Single(binding.Cast<BrokeredMessage>()));
+                filter.RemoveMessages(new long[] { 11 });
+                Assert.Empty(binding);
+                search.Text = "";
+                await Until(() => binding.Count == 1);
+                Assert.Same(other, binding[0]);
+                Assert.Equal(0, reads);
+            });
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -127,7 +198,10 @@ namespace ServiceBusExplorer.Tests.Controls
                 var grid = new DataGridView { Dock = DockStyle.Bottom, AllowUserToAddRows = false, AutoGenerateColumns = false };
                 grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(BrokeredMessage.MessageId) });
                 var icon = new PictureBox();
-                host.Controls.AddRange(new Control[] { grid, icon });
+                // The native cue banner is independent of the background scan lifecycle.
+                using var header = new Panel();
+                header.Controls.Add(icon);
+                host.Controls.Add(grid);
                 using var binding = new BindingSource();
                 using var gate = new ManualResetEventSlim();
                 var started = new TaskCompletionSource<bool>();
@@ -144,7 +218,7 @@ namespace ServiceBusExplorer.Tests.Controls
                     return "match";
                 }
                 using var view = new MessageListFilter(icon, binding, grid, false, Decode, (line, _) => logs.Add(line), () => { });
-                Find<TextBox>(host, "bodySearch").Text = "match";
+                Find<TextBox>(header, "bodySearch").Text = "match";
                 var pending = view.SetMessages(new[] { old });
                 await Until(() => started.Task.IsCompleted);
                 if (dispose) view.Dispose();
@@ -181,12 +255,18 @@ namespace ServiceBusExplorer.Tests.Controls
         private static void WithDialog<T>(Form host, Action open, Action<T> edit) where T : Form
         {
             Exception failure = null;
-            host.BeginInvoke(new Action(() =>
+            using var timer = new System.Windows.Forms.Timer { Interval = 10 };
+            timer.Tick += (_, __) =>
             {
-                var dialog = Application.OpenForms.OfType<T>().Single();
+                var dialog = Application.OpenForms.OfType<T>().FirstOrDefault(f => f.Visible && f.Owner == host);
+                // The receive-mode dialog uses ShowDialog() and relies on the active window.
+                if (dialog == null) dialog = Application.OpenForms.OfType<T>().FirstOrDefault(f => f.Visible);
+                if (dialog == null) return;
+                timer.Stop();
                 try { edit(dialog); }
                 catch (Exception ex) { failure = ex; dialog.Close(); }
-            }));
+            };
+            timer.Start();
             open();
             if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
         }

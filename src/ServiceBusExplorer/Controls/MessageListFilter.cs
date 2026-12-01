@@ -70,7 +70,7 @@ namespace ServiceBusExplorer.Controls
             return box;
         }
 
-        internal Task SetMessages(IEnumerable<BrokeredMessage> messages)
+        internal Task SetMessages(IEnumerable<BrokeredMessage> messages, bool clearSelection = false)
         {
             Cancel(ref discovery);
             Cancel(ref filtering);
@@ -79,15 +79,15 @@ namespace ServiceBusExplorer.Controls
             cache = null;
             // While an active body query scans new rows, old rows must no longer be actionable.
             if (HasBodyQuery) Bind(Array.Empty<BrokeredMessage>());
-            return Apply(false);
+            return Apply(false, clearSelection);
         }
 
-        internal async void RemoveMessages(IEnumerable<long> sequenceNumbers)
+        internal void RemoveMessages(IEnumerable<long> sequenceNumbers)
         {
             var removed = new HashSet<long>(sequenceNumbers);
             if (removed.Count == 0 || rows == null) return;
-            await SetMessages(rows.Where(m => !removed.Contains(ServiceBusReceivedMessageAdapter.GetSourceSequenceNumber(m))));
-            if (!disposed) grid.ClearSelection();
+            _ = SetMessages(rows.Where(m => !removed.Contains(ServiceBusReceivedMessageAdapter.GetSourceSequenceNumber(m))),
+                clearSelection: true);
         }
 
         private bool HasBodyQuery => !string.IsNullOrWhiteSpace(body.Text) || path.Length != 0;
@@ -184,7 +184,7 @@ namespace ServiceBusExplorer.Controls
             }
         }
 
-        private async Task Apply(bool report)
+        private async Task Apply(bool report, bool clearSelection = false)
         {
             debounce.Stop();
             Cancel(ref filtering);
@@ -221,6 +221,7 @@ namespace ServiceBusExplorer.Controls
                     ReportLimit(currentCache);
                 }
                 Bind(result);
+                if (clearSelection) grid.ClearSelection();
                 if (report)
                 {
                     if (sql != null || from.HasValue || to.HasValue)
@@ -230,7 +231,11 @@ namespace ServiceBusExplorer.Controls
                     else log("The filter expression has been removed.");
                 }
             }
-            catch (Exception ex) when (!token.IsCancellationRequested) { log("Could not filter messages: " + ex.Message); }
+            catch (Exception ex) when (!token.IsCancellationRequested)
+            {
+                Bind(Array.Empty<BrokeredMessage>());
+                log("Could not filter messages: " + ex.Message);
+            }
             catch (Exception) when (token.IsCancellationRequested) { }
             finally
             {
