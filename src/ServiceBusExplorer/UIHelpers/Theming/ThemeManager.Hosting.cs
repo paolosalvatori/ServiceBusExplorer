@@ -35,6 +35,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             if (!host.IsHandleCreated && !controls.TryGetValue(host, out _))
                 throw new InvalidOperationException("Register handleless hosts on their UI thread before replacing content.");
 
+            host.SuspendLayout();
             host.SuspendDrawing();
             T content = null;
             try
@@ -49,16 +50,36 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                     throw new InvalidOperationException("The hosted content factory returned null.");
 
                 content.SuspendDrawing();
-                host.Controls.Add(content);
+                content.SuspendLayout();
                 configureContent?.Invoke(content);
+                Apply(content);
+                host.Controls.Add(content);
+                // Attaching a UserControl invokes Load handlers, which can reset colors.
+                // Keep it suppressed until their final state is themed too.
                 Apply(content);
                 return content;
             }
+            catch
+            {
+                // Failed views must never be published in a partially initialized state.
+                content?.Dispose();
+                throw;
+            }
             finally
             {
-                host.ResumeDrawing();
-                if (content != null && !content.IsDisposed)
-                    content.ResumeDrawing();
+                try
+                {
+                    if (content != null && !content.IsDisposed)
+                    {
+                        content.ResumeLayout(true);
+                        content.ResumeDrawing();
+                    }
+                    host.ResumeLayout(true);
+                }
+                finally
+                {
+                    host.ResumeDrawing();
+                }
             }
         }
     }

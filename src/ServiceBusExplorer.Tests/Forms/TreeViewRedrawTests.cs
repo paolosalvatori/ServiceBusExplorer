@@ -2,8 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using ServiceBusExplorer.UIHelpers;
+using ServiceBusExplorer.UIHelpers.Theming;
+using ServiceBusExplorer.Enums;
+using ServiceBusExplorer.Forms;
 using Xunit;
 
 namespace ServiceBusExplorer.Tests.Forms
@@ -57,10 +61,274 @@ namespace ServiceBusExplorer.Tests.Forms
         private sealed class RedrawTreeView : TreeView
         {
             public List<bool> RedrawMessages { get; } = new List<bool>();
+            public void RecreateWindow() => RecreateHandle();
             protected override void WndProc(ref Message message)
             {
                 if (message.Msg == 0xB)
                     RedrawMessages.Add(message.WParam != IntPtr.Zero);
+                base.WndProc(ref message);
+            }
+        }
+
+        [Fact]
+        public void NestedPanelDrawingScopesDoNotPaintOrResumeEarly()
+        {
+            RunOnSta(() =>
+            {
+                using (var panel = new RedrawPanel())
+                {
+                    var handle = panel.Handle;
+                    panel.RedrawMessages.Clear();
+                    panel.SuspendDrawing();
+                    panel.SuspendDrawing();
+                    panel.ResumeDrawing();
+                    Assert.Equal(new[] { false }, panel.RedrawMessages);
+                    panel.ResumeDrawing();
+                    Assert.Equal(new[] { false, true }, panel.RedrawMessages);
+                    Assert.Equal(0, panel.PaintCalls);
+                }
+            });
+        }
+
+        [Fact]
+        public void SuspendingNewContentDoesNotCreateItsHandle()
+        {
+            RunOnSta(() =>
+            {
+                using (var content = new Panel())
+                {
+                    content.SuspendDrawing();
+                    Assert.False(content.IsHandleCreated);
+                    content.ResumeDrawing();
+                    Assert.False(content.IsHandleCreated);
+                }
+            });
+        }
+
+        [Fact]
+        public void HiddenControlIsNotMadeVisibleByResumingDrawing()
+        {
+            RunOnSta(() =>
+            {
+                using (var panel = new RedrawPanel { Visible = false })
+                {
+                    var handle = panel.Handle;
+                    panel.RedrawMessages.Clear();
+                    panel.SuspendDrawing();
+                    panel.ResumeDrawing();
+                    Assert.Empty(panel.RedrawMessages);
+                    Assert.False(panel.Visible);
+                }
+            });
+        }
+
+        private sealed class RedrawPanel : Panel
+        {
+            public List<bool> RedrawMessages { get; } = new List<bool>();
+            public int PaintCalls { get; private set; }
+            protected override void WndProc(ref Message message)
+            {
+                if (message.Msg == 0xB) RedrawMessages.Add(message.WParam != IntPtr.Zero);
+                if (message.Msg == 0xF) ++PaintCalls;
+                base.WndProc(ref message);
+            }
+        }
+
+        [Fact]
+        public void HandleCreatedDuringDrawingScopeRemainsSuppressedUntilResume()
+        {
+            RunOnSta(() =>
+            {
+                using (var panel = new RedrawPanel())
+                {
+                    panel.SuspendDrawing();
+                    Assert.False(panel.IsHandleCreated);
+                    var handle = panel.Handle;
+                    Assert.Equal(new[] { false }, panel.RedrawMessages);
+                    panel.ResumeDrawing();
+                    Assert.Equal(new[] { false, true }, panel.RedrawMessages);
+                }
+            });
+        }
+
+        [Theory]
+        [InlineData(ThemeMode.Dark, true)]
+        [InlineData(ThemeMode.Light, false)]
+        public void TabPaintUsesOffscreenNativeRenderingOnlyInDarkMode(ThemeMode mode, bool buffered)
+        {
+            RunOnSta(() =>
+            {
+                ThemeManager.SetThemeMode(mode);
+                using (var form = new ThemedForm())
+                using (var tabs = new PaintTabControl { Dock = DockStyle.Fill })
+                {
+                    tabs.TabPages.Add("One");
+                    tabs.TabPages.Add("Two");
+                    form.Controls.Add(tabs);
+                    form.Show();
+                    Application.DoEvents();
+                    tabs.PrintCalls = 0;
+                    tabs.Invalidate();
+                    tabs.Update();
+                    Assert.Equal(buffered, tabs.PrintCalls > 0);
+                    form.Close();
+                }
+            });
+        }
+
+        [Fact]
+        public void NativeDarkTreeAndListBufferTheirPaints()
+        {
+            RunOnSta(() =>
+            {
+                var originalMode = ThemeManager.Mode;
+                var originalContrast = ThemeManager.HighContrastProvider;
+                var originalDark = ThemeManager.SystemDarkThemeProvider;
+                var originalColors = ThemeManager.SystemColorsProvider;
+                try
+                {
+                    ThemeManager.HighContrastProvider = () => false;
+                    ThemeManager.SystemDarkThemeProvider = () => true;
+                    ThemeManager.SystemColorsProvider = () => Array.Empty<int>();
+                    ThemeManager.SetThemeMode(ThemeMode.Dark);
+                    using (var host = new Form())
+                    using (var tree = new RedrawTreeView())
+                    using (var list = new ListView())
+                    using (var timeout = new System.Windows.Forms.Timer { Interval = 10000 })
+                    {
+                        Exception failure = null;
+                        timeout.Tick += (_, __) =>
+                        {
+                            failure = new TimeoutException("Native paint callbacks did not complete on the UI thread.");
+                            host.Close();
+                        };
+                        host.Shown += async (_, __) =>
+                        {
+                            try
+                            {
+                                ThemeManager.Apply(tree);
+                                ThemeManager.Apply(list);
+                                _ = tree.Handle;
+                                _ = list.Handle;
+                                await AfterPostedCallbacks(tree);
+                                await AfterPostedCallbacks(list);
+                                AssertBufferFlag(tree, 0x112D, 4, "TreeView after initial creation");
+                                AssertBufferFlag(list, 0x1037, 0x10000, "ListView after initial creation");
+                                tree.RecreateWindow();
+                                await AfterPostedCallbacks(tree);
+                                AssertBufferFlag(tree, 0x112D, 4, "TreeView after recreation");
+                            }
+                            catch (Exception exception) { failure = exception; }
+                            finally
+                            {
+                                timeout.Stop();
+                                host.Close();
+                            }
+                        };
+                        timeout.Start();
+                        Application.Run(host);
+                        if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
+                    }
+                }
+                finally
+                {
+                    ThemeManager.HighContrastProvider = originalContrast;
+                    ThemeManager.SystemDarkThemeProvider = originalDark;
+                    ThemeManager.SystemColorsProvider = originalColors;
+                    ThemeManager.SetThemeMode(originalMode);
+                }
+            });
+        }
+
+        private static Task AfterPostedCallbacks(Control control)
+        {
+            var completed = new TaskCompletionSource<bool>();
+            // Use the same control queue as the HandleCreated buffer callback.
+            control.BeginInvoke(new Action(() => completed.SetResult(true)));
+            return completed.Task;
+        }
+
+        private static void AssertBufferFlag(Control control, int message, int flag, string phase)
+        {
+            var styles = NativeMethods.SendMessage(control.Handle, message, 0, 0);
+            Assert.True((styles & flag) != 0,
+                $"{phase}: expected buffer flag 0x{flag:X}, actual native styles 0x{styles:X}; theme {ThemeManager.Mode}.");
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void NativeBufferingIsIndependentOfPreviousHighContrastProvider(bool highContrast)
+        {
+            var original = ThemeManager.HighContrastProvider;
+            Func<bool> previous = () => highContrast;
+            try
+            {
+                ThemeManager.HighContrastProvider = previous;
+                NativeDarkTreeAndListBufferTheirPaints();
+                Assert.Same(previous, ThemeManager.HighContrastProvider);
+            }
+            finally
+            {
+                ThemeManager.HighContrastProvider = original;
+                ThemeManager.SetThemeMode(ThemeMode.Light);
+            }
+        }
+
+        [Fact]
+        public void NativeBufferingWorksAfterInputAndTabThemeTransitions()
+        {
+            NativeInputThemeIsChangedOnceAndRestoredInLightMode();
+            TabPaintUsesOffscreenNativeRenderingOnlyInDarkMode(ThemeMode.Dark, true);
+            TabPaintUsesOffscreenNativeRenderingOnlyInDarkMode(ThemeMode.Light, false);
+            NativeDarkTreeAndListBufferTheirPaints();
+        }
+
+        private sealed class PaintTabControl : TabControl
+        {
+            public int PrintCalls { get; set; }
+            protected override void WndProc(ref Message message)
+            {
+                if (message.Msg == 0x0318) ++PrintCalls;
+                base.WndProc(ref message);
+            }
+        }
+
+        [Fact]
+        public void NativeInputThemeIsChangedOnceAndRestoredInLightMode()
+        {
+            RunOnSta(() =>
+            {
+                ThemeManager.SetThemeMode(ThemeMode.Light);
+                using (var input = new ThemeTextBox())
+                {
+                    var handle = input.Handle;
+                    ThemeManager.Register(input);
+                    Assert.Equal(0, input.ThemeChanges);
+                    ThemeManager.SetThemeMode(ThemeMode.Dark);
+                    Assert.True(input.ThemeChanges > 0);
+                    var darkChanges = input.ThemeChanges;
+                    ThemeManager.Apply(input);
+                    Assert.Equal(darkChanges, input.ThemeChanges);
+                    input.RecreateWindow();
+                    Assert.True(input.ThemeChanges > darkChanges);
+                    var recreatedChanges = input.ThemeChanges;
+                    ThemeManager.SetThemeMode(ThemeMode.Light);
+                    Assert.True(input.ThemeChanges > recreatedChanges);
+                    var lightChanges = input.ThemeChanges;
+                    ThemeManager.Apply(input);
+                    Assert.Equal(lightChanges, input.ThemeChanges);
+                }
+            });
+        }
+
+        private sealed class ThemeTextBox : TextBox
+        {
+            public int ThemeChanges { get; private set; }
+            public void RecreateWindow() => RecreateHandle();
+            protected override void WndProc(ref Message message)
+            {
+                if (message.Msg == 0x031A) ++ThemeChanges;
                 base.WndProc(ref message);
             }
         }
@@ -70,8 +338,15 @@ namespace ServiceBusExplorer.Tests.Forms
             Exception failure = null;
             var thread = new Thread(() =>
             {
-                try { action(); }
+                try
+                {
+                    // Match Program.Main: native buffer styles require Common Controls v6.
+                    // Do not depend on another test having enabled visual styles first.
+                    Application.EnableVisualStyles();
+                    action();
+                }
                 catch (Exception exception) { failure = exception; }
+                finally { ThemeManager.SetThemeMode(ThemeMode.Light); }
             });
             thread.SetApartmentState(ApartmentState.STA);
             thread.Start();

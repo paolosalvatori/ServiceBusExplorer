@@ -7,6 +7,11 @@ namespace ServiceBusExplorer.Forms
 {
     public class ThemedForm : Form
     {
+        public ThemedForm()
+        {
+            DoubleBuffered = true;
+        }
+
         protected override void OnLoad(EventArgs e)
         {
             var runtime = !DesignMode && LicenseManager.UsageMode != LicenseUsageMode.Designtime;

@@ -23,6 +23,7 @@
 
 using System;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 
 #endregion
@@ -33,6 +34,16 @@ namespace ServiceBusExplorer.UIHelpers
     {     
         #region Redraw Suspend/Resume
         private const int WmSetredraw = 0xB;      
+        private static readonly ConditionalWeakTable<Control, DrawingState> drawingStates =
+            new ConditionalWeakTable<Control, DrawingState>();
+
+        private sealed class DrawingState
+        {
+            public int Depth;
+            public IntPtr Handle;
+            public EventHandler HandleCreated;
+        }
+
         public static void SuspendDrawing(this Control target)     
         {
             // TreeView already owns a nested WM_SETREDRAW counter. Raw messages
@@ -42,8 +53,24 @@ namespace ServiceBusExplorer.UIHelpers
                 tree.BeginUpdate();
                 return;
             }
-            NativeMethods.SendMessage(target.Handle, WmSetredraw, 0, 0);     
+            var state = drawingStates.GetValue(target, _ => new DrawingState());
+            if (state.Depth++ != 0) return;
+            state.HandleCreated = (_, __) => SuspendHandle(target, state);
+            target.HandleCreated += state.HandleCreated;
+            // Do not create a handle just to suspend a control being constructed.
+            // WM_SETREDRAW(TRUE) would also show an originally hidden window.
+            SuspendHandle(target, state);
         }      
+
+        private static void SuspendHandle(Control target, DrawingState state)
+        {
+            state.Handle = IntPtr.Zero;
+            if (target.IsHandleCreated && target.Visible)
+            {
+                state.Handle = target.Handle;
+                NativeMethods.SendMessage(state.Handle, WmSetredraw, 0, 0);
+            }
+        }
         
         public static void ResumeDrawing(this Control target) 
         { 
@@ -58,11 +85,15 @@ namespace ServiceBusExplorer.UIHelpers
                 if (redraw) tree.Invalidate();
                 return;
             }
-            NativeMethods.SendMessage(target.Handle, WmSetredraw, 1, 0);          
-            if (redraw)         
-            {             
-                target.Refresh();         
-            }     
+            if (!drawingStates.TryGetValue(target, out var state) || --state.Depth != 0)
+                return;
+            drawingStates.Remove(target);
+            target.HandleCreated -= state.HandleCreated;
+            if (target.IsDisposed) return;
+            if (state.Handle != IntPtr.Zero && target.IsHandleCreated && target.Handle == state.Handle)
+                NativeMethods.SendMessage(state.Handle, WmSetredraw, 1, 0);
+            // Queue one paint after layout and theme changes have settled.
+            if (redraw) target.Invalidate(true);
         }     
         #endregion 
     } 
