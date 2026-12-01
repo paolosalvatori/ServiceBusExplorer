@@ -18,7 +18,7 @@ For an organization-specific installer with custom inspectors or generators, put
 
 ## Test an upgrade
 
-On a fresh, disposable Windows desktop or runner with the Windows SDK, build the application in Release mode. In an elevated Windows PowerShell session run the following from the repository root. Supply a new results directory. The test trusts a temporary certificate for the test machine, installs two package versions, and checks a saved namespace and checkpoint through the application's configuration helpers. It removes the test installation and certificate on exit.
+On a fresh, disposable Windows desktop or runner with the Windows SDK, build the application in Release mode. In an elevated Windows PowerShell session run the following from the repository root. Supply a new results directory. The test trusts a temporary certificate for the test machine, installs two package versions, and checks a saved namespace, checkpoint, message body, relay body, and message property across the upgrade. The packaged probes use distinct working directories to verify that the saved XML files use per-user storage. It removes the test installation and certificate on exit.
 
 ```powershell
 ./tools/msix/tests/Test-Upgrade.ps1 -PayloadDirectory src/ServiceBusExplorer/bin/Release -TestDirectory "$PWD/msix-test"
