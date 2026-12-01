@@ -16,6 +16,8 @@
 		<PackageVersion Include="Microsoft.Azure.Relay" Version="3.0.1" />
 		<PackageVersion Include="Microsoft.Azure.Services.AppAuthentication" Version="1.6.2" />
 		<PackageVersion Include="Microsoft.CSharp" Version="4.7.0" />
+		<!-- Microsoft.Azure.NotificationHubs 4.2.0 brings in 6.0.1, affected by CVE-2024-43483. -->
+		<PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="6.0.2" />
 		<PackageVersion Include="Microsoft.Rest.ClientRuntime" Version="2.3.24" />
 		<PackageVersion Include="Microsoft.Rest.ClientRuntime.Azure" Version="3.3.19" />
 		<PackageVersion Include="Newtonsoft.Json" Version="13.0.3" />
