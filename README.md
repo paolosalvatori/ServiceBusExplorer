@@ -200,7 +200,7 @@ The Service Bus Explorer 2.1.0 can be used with the Service Bus for Windows Serv
 # Documentation
 [Here](./docs/documentation.md) you can find the tool documentation and a log of the features implemented over time.
 
-The [.NET 11 desktop migration](https://github.com/paolosalvatori/ServiceBusExplorer/issues/863) is tracked in issue #863.
+This fork targets `net11.0-windows` for the Windows desktop pilot and uses the existing `net472` build as its baseline. The upstream runtime discussion is tracked in [issue #863](https://github.com/paolosalvatori/ServiceBusExplorer/issues/863).
 
 
 # Alternative Service Bus Management Tools
