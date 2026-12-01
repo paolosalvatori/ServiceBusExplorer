@@ -35,6 +35,13 @@ namespace ServiceBusExplorer.UIHelpers
         private const int WmSetredraw = 0xB;      
         public static void SuspendDrawing(this Control target)     
         {
+            // TreeView already owns a nested WM_SETREDRAW counter. Raw messages
+            // would bypass it when callers also use BeginUpdate/EndUpdate.
+            if (target is TreeView tree)
+            {
+                tree.BeginUpdate();
+                return;
+            }
             NativeMethods.SendMessage(target.Handle, WmSetredraw, 0, 0);     
         }      
         
@@ -45,6 +52,12 @@ namespace ServiceBusExplorer.UIHelpers
 
         public static void ResumeDrawing(this Control target, bool redraw)     
         {         
+            if (target is TreeView tree)
+            {
+                tree.EndUpdate();
+                if (redraw) tree.Invalidate();
+                return;
+            }
             NativeMethods.SendMessage(target.Handle, WmSetredraw, 1, 0);          
             if (redraw)         
             {             
