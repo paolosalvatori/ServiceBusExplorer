@@ -46,7 +46,9 @@ namespace ServiceBusExplorer.Helpers
 
         #region Private Static Fields
         private static readonly Dictionary<string, EventProcessorCheckpointInfo> mapDictionary = new Dictionary<string, EventProcessorCheckpointInfo>();
-        private static readonly string filePath = Path.Combine(Environment.CurrentDirectory, FileName);
+        private static readonly string filePath = Path.Combine(DesktopPackage.IsPackaged
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Service Bus Explorer")
+            : Environment.CurrentDirectory, FileName);
         private static List<EventProcessorCheckpointInfo> itemList;
         private static bool canWriteCheckpoints;
         private static bool pendingSanitizedWrite;
@@ -347,6 +349,8 @@ namespace ServiceBusExplorer.Helpers
             }
 
             // Let close report a persistence failure; closing policy belongs to the caller.
+            if (DesktopPackage.IsPackaged)
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, content);
         }
         #endregion

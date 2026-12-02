@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AppInstaller xmlns="http://schemas.microsoft.com/appx/appinstaller/2018"
+              Uri="https://example.invalid/ServiceBusExplorer.appinstaller" Version="1.0.0.0">
+  <MainPackage Name="PaoloSalvatori.ServiceBusExplorer" Publisher="CN=Development" Version="1.0.0.0"
+               ProcessorArchitecture="neutral" Uri="https://example.invalid/ServiceBusExplorer.msix" />
+  <UpdateSettings>
+    <OnLaunch HoursBetweenUpdateChecks="0" />
+  </UpdateSettings>
+</AppInstaller>

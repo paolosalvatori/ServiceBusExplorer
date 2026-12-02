@@ -88,6 +88,7 @@ namespace ServiceBusExplorer.Forms
             cboConnectivityMode.DataSource = Enum.GetValues(typeof(ConnectivityMode));
             cboEncodingType.DataSource = Enum.GetValues(typeof(EncodingType));
             cboConfigFile.DataSource = ConfigUseForUI;
+            cboConfigFile.Enabled = !DesktopPackage.IsPackaged;
             cboTheme.Items.AddRange(new object[] { "Follow operating system theme", "Light", "Dark" });
 
             foreach (var item in ConfigurationHelper.Entities)

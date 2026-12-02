@@ -55,14 +55,17 @@ namespace ServiceBusExplorer.Helpers
         #endregion
 
         #region Private Static Fields
-        private static readonly string messageFilePath = Path.Combine(Environment.CurrentDirectory, MessageFileName);
-        private static readonly string relayMessageFilePath = Path.Combine(Environment.CurrentDirectory, RelayMessageFileName);
-        private static readonly string propertiesFilePath = Path.Combine(Environment.CurrentDirectory, PropertiesFileName);
+        private static readonly string savedDataDirectory = DesktopPackage.IsPackaged
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Service Bus Explorer")
+            : Environment.CurrentDirectory;
+        private static readonly string messageFilePath = Path.Combine(savedDataDirectory, MessageFileName);
+        private static readonly string relayMessageFilePath = Path.Combine(savedDataDirectory, RelayMessageFileName);
+        private static readonly string propertiesFilePath = Path.Combine(savedDataDirectory, PropertiesFileName);
         #endregion
 
         #region Public Static Methods
         /// <summary>
-        /// Write a message to an XML file in the current directory.
+        /// Write the saved message to its XML file.
         /// </summary>
         /// <param name="message">The message to save.</param>
         public static void WriteMessage(string message)
@@ -105,7 +108,7 @@ namespace ServiceBusExplorer.Helpers
         }
 
         /// <summary>
-        /// Write a relay message to an XML file in the current directory.
+        /// Write the saved relay message to its XML file.
         /// </summary>
         /// <param name="message">The message to save.</param>
         public static void WriteRelayMessage(string message)
@@ -164,7 +167,7 @@ namespace ServiceBusExplorer.Helpers
         }
 
         /// <summary>
-        /// Write a message to an XML file in the current directory.
+        /// Write saved message properties to their XML file.
         /// </summary>
         public static void WriteProperties()
         {
@@ -204,9 +207,9 @@ namespace ServiceBusExplorer.Helpers
         }
 
         /// <summary>
-        /// Reads a message from an XML file in the current directory.
+        /// Reads saved message properties from their XML file.
         /// </summary>
-        /// <returns>The message read from the XML file.</returns>
+        /// <returns>The properties read from the XML file.</returns>
         public static List<MessagePropertyInfo> ReadProperties()
         {
             try
@@ -245,7 +248,7 @@ namespace ServiceBusExplorer.Helpers
 
         #region Private Static Methods
         /// <summary>
-        /// Reads a message from an XML file in the current directory.
+        /// Reads the saved message from its XML file.
         /// </summary>
         /// <returns>The message read from the XML file.</returns>
         static string ReadMessage()
@@ -282,6 +285,11 @@ namespace ServiceBusExplorer.Helpers
                 if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(content))
                 {
                     return;
+                }
+
+                if (DesktopPackage.IsPackaged)
+                {
+                    Directory.CreateDirectory(savedDataDirectory);
                 }
 
                 if (File.Exists(path))
