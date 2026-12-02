@@ -12,6 +12,8 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             if (!IsThemeExcludedControl(control))
             {
                 control.EnabledChanged += EnabledChanged;
+                if (control is ButtonBase || control is Label || control is GroupBox)
+                    control.Paint += PaintDisabledControl;
                 if (control is ButtonBase button)
                     button.ForeColorChanged += ButtonForeColorChanged;
                 if (control is Button)
@@ -55,8 +57,265 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
         private static void EnabledChanged(object sender, EventArgs e)
         {
-            if (IsThemed)
-                ApplyThemedForeColor((Control)sender);
+            if (!IsThemed)
+                return;
+            var control = (Control)sender;
+            if (IsThemeExcludedControl(control))
+                return;
+            CaptureControl(control, controls.GetValue(control, CreateState).Snapshot);
+            ApplyThemedForeColor(control);
+            control.Invalidate();
+        }
+
+        private static void PaintDisabledControl(object sender, PaintEventArgs e)
+        {
+            var control = (Control)sender;
+            if (!IsDark || control.Enabled || string.IsNullOrEmpty(control.Text))
+                return;
+
+            switch (control)
+            {
+                case CheckBox check when check.Appearance == Appearance.Normal:
+                    PaintDisabledToggle(check, e.Graphics, GetCheckGlyphSize(check, e.Graphics), check.CheckAlign, isCheckBox: true);
+                    break;
+                case RadioButton radio when radio.Appearance == Appearance.Normal:
+                    PaintDisabledToggle(radio, e.Graphics, GetRadioGlyphSize(radio, e.Graphics), radio.CheckAlign, isCheckBox: false);
+                    break;
+                case ButtonBase button:
+                    PaintDisabledButton(button, e.Graphics);
+                    break;
+                case Label label:
+                    PaintDisabledLabel(label, e.Graphics);
+                    break;
+                case GroupBox groupBox:
+                    PaintDisabledGroupBox(groupBox, e.Graphics);
+                    break;
+            }
+        }
+
+        private static Size GetCheckGlyphSize(CheckBox check, Graphics graphics)
+        {
+            var state = check.CheckState switch
+            {
+                CheckState.Checked => System.Windows.Forms.VisualStyles.CheckBoxState.CheckedDisabled,
+                CheckState.Indeterminate => System.Windows.Forms.VisualStyles.CheckBoxState.MixedDisabled,
+                _ => System.Windows.Forms.VisualStyles.CheckBoxState.UncheckedDisabled
+            };
+            return CheckBoxRenderer.GetGlyphSize(graphics, state);
+        }
+
+        private static Size GetRadioGlyphSize(RadioButton radio, Graphics graphics)
+        {
+            var state = radio.Checked
+                ? System.Windows.Forms.VisualStyles.RadioButtonState.CheckedDisabled
+                : System.Windows.Forms.VisualStyles.RadioButtonState.UncheckedDisabled;
+            return RadioButtonRenderer.GetGlyphSize(graphics, state);
+        }
+
+        private static void PaintDisabledToggle(
+            ButtonBase toggle,
+            Graphics graphics,
+            Size glyph,
+            ContentAlignment checkAlign,
+            bool isCheckBox)
+        {
+            var rightToLeft = toggle.RightToLeft == RightToLeft.Yes;
+            var effectiveCheck = FlipHorizontalAlignment(checkAlign, rightToLeft);
+            var client = DeflatePadding(toggle.ClientRectangle, toggle.Padding);
+            var gap = isCheckBox ? 4 : 3;
+            var yAdjust = isCheckBox && toggle.FlatStyle == FlatStyle.Standard && Application.RenderWithVisualStyles ? -1 : 0;
+
+            Rectangle eraseBounds;
+            Rectangle textBounds;
+            switch (effectiveCheck)
+            {
+                case ContentAlignment.TopRight:
+                case ContentAlignment.MiddleRight:
+                case ContentAlignment.BottomRight:
+                    eraseBounds = new Rectangle(0, 0, Math.Max(0, client.Right - glyph.Width - 2), toggle.ClientSize.Height);
+                    textBounds = new Rectangle(
+                        client.X + 2,
+                        client.Y + 2 + yAdjust,
+                        Math.Max(0, client.Width - glyph.Width - gap - 2),
+                        Math.Max(0, client.Height - 4));
+                    break;
+                case ContentAlignment.TopCenter:
+                    eraseBounds = new Rectangle(
+                        0,
+                        client.Y + glyph.Height + 2,
+                        toggle.ClientSize.Width,
+                        Math.Max(0, toggle.ClientSize.Height - (client.Y + glyph.Height + 2)));
+                    textBounds = new Rectangle(
+                        client.X + 2,
+                        client.Y + glyph.Height + 3,
+                        Math.Max(0, client.Width - 4),
+                        Math.Max(0, client.Height - glyph.Height - 5));
+                    break;
+                case ContentAlignment.BottomCenter:
+                    eraseBounds = new Rectangle(0, 0, toggle.ClientSize.Width, Math.Max(0, client.Bottom - glyph.Height - 2));
+                    textBounds = new Rectangle(
+                        client.X + 2,
+                        client.Y + 2,
+                        Math.Max(0, client.Width - 4),
+                        Math.Max(0, client.Height - glyph.Height - 5));
+                    break;
+                case ContentAlignment.MiddleCenter:
+                    eraseBounds = Rectangle.Empty;
+                    textBounds = new Rectangle(
+                        client.X + 2,
+                        client.Y + 2 + yAdjust,
+                        Math.Max(0, client.Width - 4),
+                        Math.Max(0, client.Height - 4));
+                    break;
+                default:
+                    var textStart = client.X + glyph.Width + 2;
+                    eraseBounds = new Rectangle(
+                        textStart,
+                        0,
+                        Math.Max(0, toggle.ClientSize.Width - textStart),
+                        toggle.ClientSize.Height);
+                    textBounds = new Rectangle(
+                        client.X + glyph.Width + gap,
+                        client.Y + 2 + yAdjust,
+                        Math.Max(0, client.Width - glyph.Width - gap - 2),
+                        Math.Max(0, client.Height - 4));
+                    break;
+            }
+
+            if (!HasButtonImage(toggle) && eraseBounds.Width > 0 && eraseBounds.Height > 0)
+            {
+                using (var background = new SolidBrush(EffectiveBackColor(toggle)))
+                    graphics.FillRectangle(background, eraseBounds);
+            }
+
+            if (textBounds.Width > 0 && textBounds.Height > 0)
+            {
+                TextRenderer.DrawText(
+                    graphics,
+                    toggle.Text,
+                    toggle.Font,
+                    textBounds,
+                    Palette.MutedText,
+                    ControlTextFormatFlags(toggle.TextAlign, rightToLeft, toggle.AutoEllipsis, toggle.UseMnemonic));
+            }
+        }
+
+        private static void PaintDisabledButton(ButtonBase button, Graphics graphics)
+        {
+            var border = button.FlatStyle == FlatStyle.Flat ? Math.Max(0, button.FlatAppearance.BorderSize) : 2;
+            var interior = Rectangle.Inflate(button.ClientRectangle, -border, -border);
+            if (!HasButtonImage(button) && interior.Width > 0 && interior.Height > 0)
+            {
+                using (var background = new SolidBrush(EffectiveBackColor(button)))
+                    graphics.FillRectangle(background, interior);
+            }
+
+            var textBounds = DeflatePadding(Rectangle.Inflate(button.ClientRectangle, -4, -4), button.Padding);
+            if (textBounds.Width > 0 && textBounds.Height > 0)
+            {
+                TextRenderer.DrawText(
+                    graphics,
+                    button.Text,
+                    button.Font,
+                    textBounds,
+                    Palette.MutedText,
+                    ControlTextFormatFlags(button.TextAlign, button.RightToLeft == RightToLeft.Yes, button.AutoEllipsis, button.UseMnemonic));
+            }
+        }
+
+        private static void PaintDisabledLabel(Label label, Graphics graphics)
+        {
+            if (label.Image == null && (label.ImageList == null || (label.ImageIndex < 0 && string.IsNullOrEmpty(label.ImageKey))))
+            {
+                using (var background = new SolidBrush(EffectiveBackColor(label)))
+                    graphics.FillRectangle(background, label.ClientRectangle);
+            }
+
+            var textBounds = DeflatePadding(label.ClientRectangle, label.Padding);
+            if (textBounds.Width > 0 && textBounds.Height > 0)
+            {
+                TextRenderer.DrawText(
+                    graphics,
+                    label.Text,
+                    label.Font,
+                    textBounds,
+                    Palette.MutedText,
+                    ControlTextFormatFlags(label.TextAlign, label.RightToLeft == RightToLeft.Yes, label.AutoEllipsis, label.UseMnemonic));
+            }
+        }
+
+        private static void PaintDisabledGroupBox(GroupBox groupBox, Graphics graphics)
+        {
+            var flags = TextFormatFlags.TextBoxControl | TextFormatFlags.WordBreak | TextFormatFlags.HidePrefix;
+            if (groupBox.RightToLeft == RightToLeft.Yes)
+                flags |= TextFormatFlags.Right | TextFormatFlags.RightToLeft;
+            using (var background = new SolidBrush(EffectiveBackColor(groupBox)))
+                graphics.FillRectangle(background, groupBox.ClientRectangle);
+            GroupBoxRenderer.DrawGroupBox(graphics, groupBox.ClientRectangle, groupBox.Text, groupBox.Font,
+                Palette.MutedText, flags, System.Windows.Forms.VisualStyles.GroupBoxState.Disabled);
+        }
+
+        private static bool HasButtonImage(ButtonBase button) =>
+            button.Image != null ||
+            (button.ImageList != null && (button.ImageIndex >= 0 || !string.IsNullOrEmpty(button.ImageKey)));
+
+        private static Color EffectiveBackColor(Control control)
+        {
+            for (var current = control; current != null; current = current.Parent)
+                if (current.BackColor.A == 255)
+                    return current.BackColor;
+            return Palette.Background;
+        }
+
+        private static Rectangle DeflatePadding(Rectangle bounds, Padding padding) =>
+            new Rectangle(
+                bounds.X + padding.Left,
+                bounds.Y + padding.Top,
+                Math.Max(0, bounds.Width - padding.Horizontal),
+                Math.Max(0, bounds.Height - padding.Vertical));
+
+        private static ContentAlignment FlipHorizontalAlignment(ContentAlignment alignment, bool rightToLeft)
+        {
+            if (!rightToLeft)
+                return alignment;
+            return alignment switch
+            {
+                ContentAlignment.TopLeft => ContentAlignment.TopRight,
+                ContentAlignment.TopRight => ContentAlignment.TopLeft,
+                ContentAlignment.MiddleLeft => ContentAlignment.MiddleRight,
+                ContentAlignment.MiddleRight => ContentAlignment.MiddleLeft,
+                ContentAlignment.BottomLeft => ContentAlignment.BottomRight,
+                ContentAlignment.BottomRight => ContentAlignment.BottomLeft,
+                _ => alignment
+            };
+        }
+
+        private static TextFormatFlags ControlTextFormatFlags(
+            ContentAlignment alignment,
+            bool rightToLeft,
+            bool autoEllipsis,
+            bool useMnemonic)
+        {
+            var effective = FlipHorizontalAlignment(alignment, rightToLeft);
+            var flags = TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl;
+            flags |= effective switch
+            {
+                ContentAlignment.TopCenter => TextFormatFlags.Top | TextFormatFlags.HorizontalCenter,
+                ContentAlignment.TopRight => TextFormatFlags.Top | TextFormatFlags.Right,
+                ContentAlignment.MiddleLeft => TextFormatFlags.VerticalCenter | TextFormatFlags.Left,
+                ContentAlignment.MiddleCenter => TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter,
+                ContentAlignment.MiddleRight => TextFormatFlags.VerticalCenter | TextFormatFlags.Right,
+                ContentAlignment.BottomLeft => TextFormatFlags.Bottom | TextFormatFlags.Left,
+                ContentAlignment.BottomCenter => TextFormatFlags.Bottom | TextFormatFlags.HorizontalCenter,
+                ContentAlignment.BottomRight => TextFormatFlags.Bottom | TextFormatFlags.Right,
+                _ => TextFormatFlags.Top | TextFormatFlags.Left
+            };
+            if (rightToLeft)
+                flags |= TextFormatFlags.RightToLeft;
+            if (autoEllipsis)
+                flags |= TextFormatFlags.EndEllipsis;
+            flags |= useMnemonic ? TextFormatFlags.HidePrefix : TextFormatFlags.NoPrefix;
+            return flags;
         }
 
         private static void DrawTab(object sender, DrawItemEventArgs e)

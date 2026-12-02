@@ -25,6 +25,15 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                     state.Capture("ButtonHover", () => button.FlatAppearance.MouseOverBackColor, value => button.FlatAppearance.MouseOverBackColor = value);
                     state.Capture("ButtonPressed", () => button.FlatAppearance.MouseDownBackColor, value => button.FlatAppearance.MouseDownBackColor = value);
                     break;
+                case CheckBox check:
+                    state.Capture("FlatStyle", () => check.FlatStyle, value => check.FlatStyle = value);
+                    break;
+                case RadioButton radio:
+                    state.Capture("FlatStyle", () => radio.FlatStyle, value => radio.FlatStyle = value);
+                    break;
+                case GroupBox groupBox:
+                    state.Capture("FlatStyle", () => groupBox.FlatStyle, value => groupBox.FlatStyle = value);
+                    break;
                 case TabControl tabs:
                     state.Capture("DrawMode", () => tabs.DrawMode, value => tabs.DrawMode = value);
                     state.Capture("Padding", () => tabs.Padding, value => tabs.Padding = value);
@@ -114,6 +123,18 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                     button.FlatAppearance.BorderColor = palette.Border;
                     button.FlatAppearance.MouseOverBackColor = palette.Hover;
                     button.FlatAppearance.MouseDownBackColor = palette.Selection;
+                    break;
+                case CheckBox check:
+                    if (!IsHighContrast && check.FlatStyle == FlatStyle.System)
+                        check.FlatStyle = FlatStyle.Standard;
+                    break;
+                case RadioButton radio:
+                    if (!IsHighContrast && radio.FlatStyle == FlatStyle.System)
+                        radio.FlatStyle = FlatStyle.Standard;
+                    break;
+                case GroupBox groupBox:
+                    if (!IsHighContrast && groupBox.FlatStyle == FlatStyle.System)
+                        groupBox.FlatStyle = FlatStyle.Standard;
                     break;
                 case LinkLabel link:
                     ApplyLink(link);

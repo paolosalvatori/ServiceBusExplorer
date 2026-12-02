@@ -388,6 +388,210 @@ namespace ServiceBusExplorer.Tests.Forms
             Contrast(text, swatch).Should().BeGreaterThanOrEqualTo(4.5);
         }
 
+        [Fact]
+        public void Dashboard_DisabledToolbarControls_RenderReadableDarkTextAndRestoreLightStyles()
+        {
+            RunOnSta(() =>
+            {
+                Application.EnableVisualStyles();
+                using (var form = new ThemedForm { Size = new Size(700, 300) })
+                using (var dashboard = new DashboardControl { Dock = DockStyle.Fill })
+                {
+                    dashboard.Initialize(null, null, null, null);
+                    var autoRefresh = GetField<CheckBox>(dashboard, "autoRefreshCheckBox");
+                    var refresh = GetField<Button>(dashboard, "refreshButton");
+                    autoRefresh.UseCompatibleTextRendering = false;
+                    refresh.UseCompatibleTextRendering = false;
+
+                    form.Controls.Add(dashboard);
+                    form.Show();
+                    ThemeManager.SetThemeMode(ThemeMode.Dark);
+                    Application.DoEvents();
+
+                    autoRefresh.Enabled.Should().BeFalse();
+                    refresh.Enabled.Should().BeFalse();
+                    MaxRenderedContrast(autoRefresh,
+                        new Rectangle(16, 0, autoRefresh.Width - 16, autoRefresh.Height),
+                        ThemeManager.Palette.Background).Should().BeGreaterThanOrEqualTo(4.5);
+                    MaxRenderedContrast(autoRefresh,
+                        new Rectangle(0, 0, 15, autoRefresh.Height),
+                        ThemeManager.Palette.Background).Should().BeGreaterThanOrEqualTo(4.5);
+                    MaxRenderedContrast(refresh,
+                        Rectangle.Inflate(refresh.ClientRectangle, -4, -4),
+                        ThemeManager.Palette.Raised).Should().BeGreaterThanOrEqualTo(4.5);
+
+                    dashboard.Initialize(() => Array.Empty<ServiceBusExplorer.Helpers.QueueInfo>(), null, null, null);
+                    Application.DoEvents();
+                    autoRefresh.Enabled.Should().BeTrue();
+                    refresh.Enabled.Should().BeTrue();
+                    MaxRenderedContrast(autoRefresh,
+                        new Rectangle(16, 0, autoRefresh.Width - 16, autoRefresh.Height),
+                        ThemeManager.Palette.Background).Should().BeGreaterThanOrEqualTo(4.5);
+                    MaxRenderedContrast(refresh,
+                        Rectangle.Inflate(refresh.ClientRectangle, -4, -4),
+                        ThemeManager.Palette.Raised).Should().BeGreaterThanOrEqualTo(4.5);
+
+                    ThemeManager.SetThemeMode(ThemeMode.Light);
+                    refresh.FlatStyle.Should().Be(FlatStyle.System);
+                    form.Close();
+                }
+            });
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void DisabledControls_RenderReadableMutedTextInDarkModeAndRestoreLightState(bool compatibleTextRendering)
+        {
+            RunOnSta(() =>
+            {
+                Application.EnableVisualStyles();
+                using (var form = new ThemedForm { Size = new Size(500, 360) })
+                using (var checkLeft = new CheckBox
+                {
+                    Text = "Auto-refresh",
+                    AutoSize = true,
+                    Location = new Point(12, 12),
+                    Enabled = false,
+                    UseCompatibleTextRendering = compatibleTextRendering
+                })
+                using (var checkRight = new CheckBox
+                {
+                    Text = "Right check",
+                    AutoSize = true,
+                    CheckAlign = ContentAlignment.MiddleRight,
+                    Location = new Point(180, 12),
+                    Enabled = false,
+                    UseCompatibleTextRendering = compatibleTextRendering
+                })
+                using (var checkSystem = new CheckBox
+                {
+                    Text = "System check",
+                    AutoSize = true,
+                    FlatStyle = FlatStyle.System,
+                    Location = new Point(12, 42),
+                    Enabled = false,
+                    UseCompatibleTextRendering = compatibleTextRendering
+                })
+                using (var radio = new RadioButton
+                {
+                    Text = "Event Hubs",
+                    AutoSize = true,
+                    Location = new Point(12, 72),
+                    Enabled = false,
+                    UseCompatibleTextRendering = compatibleTextRendering
+                })
+                using (var button = new Button
+                {
+                    Text = "&Refresh",
+                    Size = new Size(90, 26),
+                    Location = new Point(12, 102),
+                    Enabled = false,
+                    UseCompatibleTextRendering = compatibleTextRendering
+                })
+                using (var label = new Label
+                {
+                    Text = "Unavailable status",
+                    AutoSize = true,
+                    ForeColor = Color.Navy,
+                    Location = new Point(12, 140),
+                    UseCompatibleTextRendering = compatibleTextRendering
+                })
+                using (var link = new LinkLabel
+                {
+                    Text = "Documentation",
+                    AutoSize = true,
+                    Location = new Point(12, 170),
+                    Enabled = false,
+                    UseCompatibleTextRendering = compatibleTextRendering
+                })
+                using (var group = new GroupBox
+                {
+                    Text = "Cloud Settings",
+                    Size = new Size(200, 60),
+                    Location = new Point(12, 200),
+                    Enabled = false,
+                    UseCompatibleTextRendering = compatibleTextRendering
+                })
+                {
+                    form.Controls.AddRange(new Control[]
+                    {
+                        checkLeft, checkRight, checkSystem, radio, button, label, link, group
+                    });
+                    form.Show();
+                    Application.DoEvents();
+
+                    ThemeManager.SetThemeMode(ThemeMode.Dark);
+                    label.Enabled = false;
+                    Application.DoEvents();
+
+                    var background = ThemeManager.Palette.Background;
+                    AssertDisabledTextRegionReadable(checkLeft, new Rectangle(16, 0, checkLeft.Width - 16, checkLeft.Height), background);
+                    AssertDisabledTextRegionReadable(checkRight, new Rectangle(0, 0, checkRight.Width - 16, checkRight.Height), background);
+                    AssertDisabledTextRegionReadable(checkSystem, new Rectangle(16, 0, checkSystem.Width - 16, checkSystem.Height), background);
+                    AssertDisabledTextRegionReadable(radio, new Rectangle(16, 0, radio.Width - 16, radio.Height), background);
+                    AssertDisabledTextRegionReadable(button, Rectangle.Inflate(button.ClientRectangle, -4, -4), ThemeManager.Palette.Raised);
+                    AssertDisabledTextRegionReadable(label, label.ClientRectangle, background);
+                    AssertDisabledTextRegionReadable(link, link.ClientRectangle, background);
+                    AssertDisabledTextRegionReadable(group, new Rectangle(8, 0, 80, group.Font.Height), background);
+
+                    ThemeManager.SetThemeMode(ThemeMode.Light);
+                    checkSystem.FlatStyle.Should().Be(FlatStyle.System);
+                    label.Enabled = true;
+                    label.ForeColor.Should().Be(Color.Navy);
+                    form.Close();
+                }
+            });
+        }
+
+        private static void AssertDisabledTextRegionReadable(Control control, Rectangle region, Color background)
+        {
+            using (var bitmap = new Bitmap(control.Width, control.Height))
+            {
+                control.DrawToBitmap(bitmap, new Rectangle(Point.Empty, control.Size));
+                var bounds = Rectangle.Intersect(region, new Rectangle(Point.Empty, bitmap.Size));
+                var maxContrast = 1.0;
+                var minLuminance = 1.0;
+                var backgroundLuminance = Luminance(background);
+                for (var y = bounds.Top; y < bounds.Bottom; y++)
+                {
+                    for (var x = bounds.Left; x < bounds.Right; x++)
+                    {
+                        var pixel = bitmap.GetPixel(x, y);
+                        var contrast = Contrast(pixel, background);
+                        if (contrast > maxContrast)
+                            maxContrast = contrast;
+                        var lum = Luminance(pixel);
+                        if (lum < minLuminance)
+                            minLuminance = lum;
+                    }
+                }
+                maxContrast.Should().BeGreaterThanOrEqualTo(4.5, "{0} disabled text must meet readable contrast", control.GetType().Name);
+                minLuminance.Should().BeGreaterThanOrEqualTo(backgroundLuminance * 0.85,
+                    "{0} disabled text must not leave black etched pixels on dark background", control.GetType().Name);
+            }
+        }
+
+        private static double MaxRenderedContrast(Control control, Rectangle region, Color background)
+        {
+            using (var bitmap = new Bitmap(control.Width, control.Height))
+            {
+                control.DrawToBitmap(bitmap, new Rectangle(Point.Empty, control.Size));
+                var bounds = Rectangle.Intersect(region, new Rectangle(Point.Empty, bitmap.Size));
+                var maxContrast = 1.0;
+                for (var y = bounds.Top; y < bounds.Bottom; y++)
+                {
+                    for (var x = bounds.Left; x < bounds.Right; x++)
+                    {
+                        var contrast = Contrast(bitmap.GetPixel(x, y), background);
+                        if (contrast > maxContrast)
+                            maxContrast = contrast;
+                    }
+                }
+                return maxContrast;
+            }
+        }
+
         private static void VerifyGraphLayoutThemesRecreatedTitles(Type controlType, Action<object> configure = null)
         {
             ThemeManager.SetThemeMode(ThemeMode.Dark);
@@ -438,6 +642,13 @@ namespace ServiceBusExplorer.Tests.Forms
             };
 
             return 0.2126 * linear(color.R) + 0.7152 * linear(color.G) + 0.0722 * linear(color.B);
+        }
+
+        private static T GetField<T>(object instance, string fieldName)
+        {
+            var field = instance.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            field.Should().NotBeNull($"missing field {fieldName} on {instance.GetType().Name}");
+            return (T)field.GetValue(instance);
         }
 
         private static void SetField(object instance, string fieldName, object value)

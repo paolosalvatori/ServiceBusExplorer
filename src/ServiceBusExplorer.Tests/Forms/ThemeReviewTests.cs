@@ -399,7 +399,9 @@ namespace ServiceBusExplorer.Tests.Forms
                 RaiseControlEvent(button, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 2, 2, 0));
                 ThemeManager.Apply(button);
                 button.ForeColor.ToArgb().Should().Be((highContrast ? SystemColors.WindowText : ThemePalette.Dark.SelectionText).ToArgb());
-                RaiseControlEvent(button, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, 2, 2, 0));
+                // Release outside OK to test the pressed state without confirming the dialog.
+                RaiseControlEvent(button, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, -1, -1, 0));
+                form.IsDisposed.Should().BeFalse("the dialog must remain open for the theme switch");
                 RaiseControlEvent(button, "OnMouseLeave", EventArgs.Empty);
                 button.ForeColor.ToArgb().Should().Be(ThemeManager.Palette.Text.ToArgb());
                 button.Enabled = false;
