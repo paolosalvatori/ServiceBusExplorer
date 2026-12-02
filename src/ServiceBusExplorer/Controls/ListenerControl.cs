@@ -1111,7 +1111,9 @@ namespace ServiceBusExplorer.Controls
             try
             {
                 messageBindingList.Clear();
-#if NETFRAMEWORK
+#if !NETFRAMEWORK
+                filteredMessages?.Clear();
+#else
                 if (containerForm != null)
                 {
                     containerForm.Clear();
@@ -1366,6 +1368,10 @@ namespace ServiceBusExplorer.Controls
                 {
                     if (IsDisposed || Disposing) throw new ObjectDisposedException(nameof(ListenerControl));
                     messageBindingList.Add(clone);
+#if !NETFRAMEWORK
+                    if (filteredMessages != null && MatchesMessageFilter(clone))
+                        filteredMessages.Add(clone);
+#endif
                     completion.SetResult(true);
                 }
                 catch (Exception ex)

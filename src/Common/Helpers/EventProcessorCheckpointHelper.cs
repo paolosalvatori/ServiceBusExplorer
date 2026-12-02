@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team
 //
@@ -25,9 +25,16 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using ServiceBusExplorer.Utilities.Helpers;
+#if NETFRAMEWORK
 using Microsoft.ServiceBus.Messaging;
+#else
+using Lease = ServiceBusExplorer.Helpers.PartitionCheckpoint;
+#endif
 using Newtonsoft.Json;
 
 #endregion
@@ -41,7 +48,10 @@ namespace ServiceBusExplorer.Helpers
         // Constants
         //***************************
         private const string FileName = "EventHubPartitionCheckpoints.json";
-        private const string KeyFormat = "{0}-{1}-{2}";
+        // Hyphens are valid in each identity component. Length prefixes keep tuples distinct.
+        private static string Key(string ns, string hub, string group) =>
+            string.Concat(ns?.Length ?? -1, ":", ns, hub?.Length ?? -1, ":", hub, group);
+
         #endregion
 
         #region Private Static Fields
@@ -52,6 +62,7 @@ namespace ServiceBusExplorer.Helpers
         private static List<EventProcessorCheckpointInfo> itemList;
         private static bool canWriteCheckpoints;
         private static bool pendingSanitizedWrite;
+        private static byte[] lastReadHash;
         #endregion
 
         #region Public Static Methods
@@ -68,12 +79,14 @@ namespace ServiceBusExplorer.Helpers
                     canWriteCheckpoints = false;
                     pendingSanitizedWrite = false;
                     var loaded = new List<EventProcessorCheckpointInfo>();
-                    if (File.Exists(filePath))
+                    var fileBytes = File.Exists(filePath) ? File.ReadAllBytes(filePath) : null;
+                    if (fileBytes != null)
                     {
-                        using (var stream = new FileStream(filePath, FileMode.Open, FileAccess.Read))
+                        using (var stream = new MemoryStream(fileBytes, writable: false))
                             loaded = JsonSerializerHelper.Deserialize<List<EventProcessorCheckpointInfo>>(stream)
                                 ?? new List<EventProcessorCheckpointInfo>();
                     }
+                    lastReadHash = Hash(fileBytes);
                     var changed = false;
                     foreach (var item in loaded)
                     {
@@ -83,7 +96,7 @@ namespace ServiceBusExplorer.Helpers
                         item.Namespace = normalized;
                     }
                     var normalizedItems = loaded.Where(item => item?.Namespace != null)
-                        .GroupBy(item => string.Format(KeyFormat, item.Namespace, item.EventHub, item.ConsumerGroup))
+                        .GroupBy(item => Key(item.Namespace, item.EventHub, item.ConsumerGroup))
                         .Select(group => new EventProcessorCheckpointInfo
                         {
                             Namespace = group.First().Namespace,
@@ -101,7 +114,7 @@ namespace ServiceBusExplorer.Helpers
                     mapDictionary.Clear();
                     itemList = normalizedItems;
                     foreach (var item in itemList)
-                        mapDictionary.Add(string.Format(KeyFormat, item.Namespace, item.EventHub, item.ConsumerGroup), item);
+                        mapDictionary.Add(Key(item.Namespace, item.EventHub, item.ConsumerGroup), item);
                     pendingSanitizedWrite = changed;
                     canWriteCheckpoints = true;
                 }
@@ -115,7 +128,7 @@ namespace ServiceBusExplorer.Helpers
         {
             lock (mapDictionary)
             {
-                if (!canWriteCheckpoints || itemList == null || (itemList.Count == 0 && !pendingSanitizedWrite))
+                if (!canWriteCheckpoints || itemList == null || (itemList.Count == 0 && !pendingSanitizedWrite && lastReadHash == null))
                 {
                     return;
                 }
@@ -142,7 +155,7 @@ namespace ServiceBusExplorer.Helpers
                 {
                     return null;
                 }
-                var key = string.Format(KeyFormat, ns, eventHub, consumerGroup);
+                var key = Key(ns, eventHub, consumerGroup);
                 return mapDictionary.ContainsKey(key) ?
                        mapDictionary[key].Leases :
                        null;
@@ -168,7 +181,7 @@ namespace ServiceBusExplorer.Helpers
                 {
                     return null;
                 }
-                var key = string.Format(KeyFormat, ns, eventHub, consumerGroup);
+                var key = Key(ns, eventHub, consumerGroup);
                 var value = mapDictionary.ContainsKey(key) &&
                        mapDictionary[key].Leases != null &&
                        mapDictionary[key].Leases.ContainsKey(partitionId) ?
@@ -196,7 +209,7 @@ namespace ServiceBusExplorer.Helpers
                 {
                     return;
                 }
-                var key = string.Format(KeyFormat, ns, eventHub, consumerGroup);
+                var key = Key(ns, eventHub, consumerGroup);
                 if (mapDictionary.ContainsKey(key))
                 {
                     if (leases != null)
@@ -207,7 +220,7 @@ namespace ServiceBusExplorer.Helpers
                     {
                         lock (mapDictionary)
                         {
-                            itemList.Remove(mapDictionary[key]);
+                            itemList.RemoveAll(item => ReferenceEquals(item, mapDictionary[key]));
                             mapDictionary.Remove(key);
                         }
                     }
@@ -258,7 +271,7 @@ namespace ServiceBusExplorer.Helpers
                 {
                     return;
                 }
-                var key = string.Format(KeyFormat, ns, eventHub, consumerGroup);
+                var key = Key(ns, eventHub, consumerGroup);
                 if (mapDictionary.ContainsKey(key))
                 {
                     if (lease != null)
@@ -343,15 +356,44 @@ namespace ServiceBusExplorer.Helpers
         #region Private Static Methods
         private static void WriteFile(string path, string content)
         {
-            if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(content))
-            {
-                return;
-            }
-
-            // Let close report a persistence failure; closing policy belongs to the caller.
             if (DesktopPackage.IsPackaged)
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, content);
+            var bytes = new UTF8Encoding(false).GetBytes(content);
+            var pathHash = Hash(Encoding.UTF8.GetBytes(Path.GetFullPath(path).ToUpperInvariant()));
+            var mutexName = "ServiceBusExplorer.Checkpoints." + BitConverter.ToString(pathHash).Replace("-", "");
+            using (var mutex = new Mutex(false, mutexName))
+            {
+                try { mutex.WaitOne(); }
+                catch (AbandonedMutexException) { /* The previous writer exited. Recheck the file below. */ }
+                try
+                {
+                    var existing = File.Exists(path) ? File.ReadAllBytes(path) : null;
+                    var currentHash = Hash(existing);
+                    if ((currentHash == null) != (lastReadHash == null) ||
+                        (currentHash != null && !currentHash.SequenceEqual(lastReadHash)))
+                        throw new IOException("The checkpoint file changed since it was opened. Reload it before saving.");
+                    if (existing != null && existing.SequenceEqual(bytes)) return;
+                    var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+                    try
+                    {
+                        File.WriteAllBytes(temp, bytes);
+                        if (existing != null) File.Replace(temp, path, null);
+                        else File.Move(temp, path);
+                        lastReadHash = Hash(bytes);
+                    }
+                    finally
+                    {
+                        if (File.Exists(temp)) File.Delete(temp);
+                    }
+                }
+                finally { mutex.ReleaseMutex(); }
+            }
+        }
+
+        private static byte[] Hash(byte[] bytes)
+        {
+            if (bytes == null) return null;
+            using (var sha = SHA256.Create()) return sha.ComputeHash(bytes);
         }
         #endregion
 

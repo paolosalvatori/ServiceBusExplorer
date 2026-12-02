@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team 
 //
@@ -50,7 +50,9 @@ namespace ServiceBusExplorer.Forms
             {
                 return;
             }
-            this.canBeNullList = canBeNullList;
+            this.canBeNullList = canBeNullList ?? Enumerable.Repeat(false, parameterNameList.Count).ToArray();
+            if (this.canBeNullList.Count != parameterNameList.Count)
+                throw new ArgumentException("Supply one optional-field flag per parameter.", nameof(canBeNullList));
             var labelY = 16;
             var textBoxY = 32;
             var textBoxWidth = mainPanel.Size.Width - 32;
@@ -78,17 +80,13 @@ namespace ServiceBusExplorer.Forms
                 {
                     textBox.Text = parameterValueList[i];
                 }
-                if (canBeNullList != null && 
-                    parameterValueList.Count == canBeNullList.Count)
-                {
-                    textBox.TextChanged += textBox_TextChanged;
-                }
+                textBox.TextChanged += textBox_TextChanged;
                 mainPanel.Controls.Add(textBox);
                 textBox.BringToFront();
                 labelY += 48;
                 textBoxY += 48;
             }
-            textBoxList = mainPanel.Controls.Cast<Control>().Where(c => c is TextBox).ToList();
+            textBoxList = mainPanel.Controls.Cast<Control>().Where(c => c is TextBox).OrderBy(c => (int)c.Tag).ToList();
             var delta = parameterNameList.Count*48;
             Size = new Size(Size.Width, Size.Height + delta);
             textBox_TextChanged(null, null);

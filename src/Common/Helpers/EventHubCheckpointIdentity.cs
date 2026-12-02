@@ -1,6 +1,10 @@
 using System;
 using EventPosition = Azure.Messaging.EventHubs.Consumer.EventPosition;
+#if NETFRAMEWORK
 using Microsoft.ServiceBus.Messaging;
+#else
+using Lease = ServiceBusExplorer.Helpers.PartitionCheckpoint;
+#endif
 
 namespace ServiceBusExplorer.Helpers
 {

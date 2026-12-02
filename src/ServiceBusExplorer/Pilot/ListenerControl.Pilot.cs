@@ -10,6 +10,7 @@ namespace ServiceBusExplorer.Controls
     public partial class ListenerControl
     {
         private int refreshing;
+        private SortableBindingList<DesktopMessage> filteredMessages;
 
         private async void timer_Elapsed(object sender, System.Timers.ElapsedEventArgs e)
         {
@@ -35,12 +36,13 @@ namespace ServiceBusExplorer.Controls
         private async Task ResubmitSelectedMessages()
         {
             if (serviceBusHelper == null) return;
-            using var dialog = new ParameterForm("Forward messages", new[] { "Queue or topic" }, new[] { queueName });
+            using var dialog = new ParameterForm("Forward messages", new[] { "Queue or topic" }, new[] { queueName }, new[] { false });
             if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
             try
             {
                 var messages = messagesDataGridView.SelectedRows.Cast<DataGridViewRow>().Select(row => (DesktopMessage)row.DataBoundItem).ToList();
-                foreach (var message in messages) await serviceBusHelper.SendAsync(dialog.ParameterValues[0], message);
+                if (messages.Count == 0) return;
+                await serviceBusHelper.SendBatchAsync(dialog.ParameterValues[0], messages);
                 writeToLog(string.Format(MessageSentMessage, messages.Count, dialog.ParameterValues[0]));
             }
             catch (Exception ex) { HandleException(ex); }
@@ -51,9 +53,12 @@ namespace ServiceBusExplorer.Controls
             using var dialog = new ParameterForm("Filter messages", new[] { "Message ID contains" }, new[] { messagesFilterExpression ?? "" }, new[] { true });
             if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
             messagesFilterExpression = dialog.ParameterValues[0];
-            if (string.IsNullOrEmpty(messagesFilterExpression)) messagesBindingSource.DataSource = messageBindingList;
-            else messagesBindingSource.DataSource = new SortableBindingList<DesktopMessage>(messageBindingList.Where(message =>
-                message.MessageId?.IndexOf(messagesFilterExpression, StringComparison.OrdinalIgnoreCase) >= 0).ToList());
+            filteredMessages = string.IsNullOrEmpty(messagesFilterExpression) ? null :
+                new SortableBindingList<DesktopMessage>(messageBindingList.Where(MatchesMessageFilter).ToList());
+            messagesBindingSource.DataSource = filteredMessages ?? messageBindingList;
         }
+
+        private bool MatchesMessageFilter(DesktopMessage message) =>
+            message.MessageId?.IndexOf(messagesFilterExpression, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }

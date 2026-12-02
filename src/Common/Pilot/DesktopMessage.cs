@@ -13,6 +13,9 @@ namespace ServiceBusExplorer.Helpers
         private readonly ServiceBusMessage message;
         private readonly ServiceBusReceivedMessage received;
 
+        internal Newtonsoft.Json.Linq.JObject FileTemplate { get; set; }
+        internal string SourceBatchPath { get; set; }
+
         public DesktopMessage(ServiceBusMessage message)
         {
             this.message = message ?? throw new ArgumentNullException(nameof(message));
@@ -63,7 +66,7 @@ namespace ServiceBusExplorer.Helpers
         {
             // Copy every AMQP section, including Value and Sequence bodies, before applying editor changes.
             var copy = AmqpAnnotatedMessage.FromBytes(message.GetRawAmqpMessage().ToBytes());
-            return new DesktopMessage(new ServiceBusMessage(copy));
+            return new DesktopMessage(new ServiceBusMessage(copy)) { FileTemplate = FileTemplate, SourceBatchPath = SourceBatchPath };
         }
 
         public ServiceBusMessage ToServiceBusMessage() => message;

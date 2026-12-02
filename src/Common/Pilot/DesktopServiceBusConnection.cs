@@ -13,28 +13,46 @@ using ServiceBusExplorer.ServiceBus.Helpers;
 
 namespace ServiceBusExplorer.Helpers
 {
-    /// <summary>Modern queue operations available to the desktop pilot.</summary>
-    public sealed class DesktopServiceBusConnection : IAsyncDisposable
+    /// <summary>Service Bus operations available to the desktop pilot.</summary>
+    public sealed partial class DesktopServiceBusConnection : IAsyncDisposable
     {
         private readonly ServiceBusClient client;
         private readonly ServiceBusAdministrationClient administration;
         private readonly string entityScope;
+        private readonly Uri namespaceEndpoint;
 
-        public DesktopServiceBusConnection(string connectionString)
+        public DesktopServiceBusConnection(string connectionString) : this(connectionString, ServiceBusTransportType.AmqpTcp) { }
+
+        public DesktopServiceBusConnection(string connectionString, ServiceBusTransportType transportType)
         {
             var properties = ServiceBusConnectionStringProperties.Parse(connectionString);
             entityScope = properties.EntityPath;
-            var helper = new ServiceBusHelper2(null) { ConnectionString = connectionString };
-            client = helper.CreateServiceBusClient();
+            namespaceEndpoint = properties.Endpoint;
+            var helper = new ServiceBusHelper2(null) { ConnectionString = connectionString, TransportType = transportType };
             administration = CreateAdministrationClient(properties, helper);
+            client = helper.CreateServiceBusClient();
         }
 
         public DesktopServiceBusConnection(string fullyQualifiedNamespace, TokenCredential credential)
+            : this(fullyQualifiedNamespace, credential, null, ServiceBusTransportType.AmqpTcp) { }
+
+        public DesktopServiceBusConnection(string fullyQualifiedNamespace, TokenCredential credential,
+            string entityScope = null, ServiceBusTransportType transportType = ServiceBusTransportType.AmqpTcp)
         {
             ArgumentNullException.ThrowIfNull(credential);
+            namespaceEndpoint = new UriBuilder("sb", fullyQualifiedNamespace).Uri;
+            if (entityScope != null)
+            {
+                ArgumentException.ThrowIfNullOrWhiteSpace(entityScope);
+                if (entityScope.Split('/').Any(part => part.Length == 0 || part == "." || part == "..") ||
+                    entityScope.IndexOfAny(new[] { '\\', '#', '?', '%' }) >= 0 || entityScope.Contains("://"))
+                    throw new ArgumentException("Expected a relative Service Bus entity path.", nameof(entityScope));
+            }
+            this.entityScope = entityScope;
             var helper = new ServiceBusHelper2(null)
             {
                 FullyQualifiedNamespace = fullyQualifiedNamespace,
+                TransportType = transportType,
                 EntraTokenCredential = credential
             };
             client = helper.CreateServiceBusClient();
@@ -42,6 +60,8 @@ namespace ServiceBusExplorer.Helpers
         }
 
         public string FullyQualifiedNamespace => client.FullyQualifiedNamespace;
+        public string EntityScope => entityScope;
+        public ServiceBusTransportType TransportType => client.TransportType;
 
         public async Task<IReadOnlyList<string>> GetQueuesAsync(CancellationToken cancellationToken = default)
         {
@@ -113,34 +133,107 @@ namespace ServiceBusExplorer.Helpers
             return $"SharedAccessSignature sr={audience}&sig={Uri.EscapeDataString(Convert.ToBase64String(signature))}&se={expiry}&skn={Uri.EscapeDataString(properties.SharedAccessKeyName)}";
         }
 
-        public async Task<IReadOnlyList<DesktopMessage>> PeekMessagesAsync(
-            string queue, int count, CancellationToken cancellationToken = default)
-        {
-            await using var receiver = client.CreateReceiver(queue);
-            var received = await receiver.PeekMessagesAsync(count, cancellationToken: cancellationToken).ConfigureAwait(false);
-            return received.Select(message => new DesktopMessage(message)).ToList();
-        }
+        public Task<IReadOnlyList<DesktopMessage>> PeekMessagesAsync(
+            string queue, int count, CancellationToken cancellationToken = default) =>
+            PeekMessagesAsync(queue, null, count, cancellationToken);
 
         public async Task SendAsync(string entity, DesktopMessage message, CancellationToken cancellationToken = default)
         {
-            ArgumentNullException.ThrowIfNull(message);
+            var outbound = PrepareForSend(entity, message);
             await using var sender = client.CreateSender(entity);
-            await sender.SendMessageAsync(message.ToServiceBusMessage(), cancellationToken).ConfigureAwait(false);
+            await sender.SendMessageAsync(outbound, cancellationToken).ConfigureAwait(false);
+        }
+
+        public async Task SendBatchAsync(string entity, IReadOnlyList<DesktopMessage> messages,
+            CancellationToken cancellationToken = default)
+        {
+            ArgumentNullException.ThrowIfNull(messages);
+            EnsureEntityScope(entity);
+            if (messages.Count == 0) return;
+
+            var outbound = messages.Select(message => PrepareForSend(entity, message)).ToArray();
+            await using var sender = client.CreateSender(entity);
+            await SendPreparedBatchesAsync(sender, outbound, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal static async Task SendPreparedBatchesAsync(ServiceBusSender sender, IReadOnlyList<ServiceBusMessage> messages,
+            CancellationToken cancellationToken)
+        {
+            var confirmed = 0;
+            try
+            {
+                while (confirmed < messages.Count)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var first = messages[confirmed];
+                    using var batch = await sender.CreateMessageBatchAsync(cancellationToken).ConfigureAwait(false);
+                    if (!batch.TryAddMessage(first))
+                    {
+                        // Premium can allow a larger single AMQP message than the batch envelope.
+                        await sender.SendMessageAsync(first, cancellationToken).ConfigureAwait(false);
+                        confirmed++;
+                        continue;
+                    }
+
+                    var end = confirmed + 1;
+                    while (end < messages.Count &&
+                           GetBatchRoute(messages[end]) == GetBatchRoute(first) &&
+                           batch.TryAddMessage(messages[end]))
+                        end++;
+
+                    await sender.SendMessagesAsync(batch, cancellationToken).ConfigureAwait(false);
+                    confirmed = end;
+                }
+            }
+            catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
+            {
+                throw new OperationCanceledException(ForwardingStopped(confirmed, messages.Count, ex), ex, cancellationToken);
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException(ForwardingStopped(confirmed, messages.Count, ex), ex);
+            }
+        }
+
+        private static (string Session, string Partition, string ViaPartition) GetBatchRoute(ServiceBusMessage message) =>
+            (message.SessionId, message.PartitionKey, message.TransactionPartitionKey);
+
+        private static string ForwardingStopped(int confirmed, int total, Exception cause) =>
+            $"Forwarding stopped after Service Bus acknowledged {confirmed} of {total} messages. " +
+            $"Check the destination before retrying unconfirmed messages. {cause.Message}";
+
+        internal ServiceBusMessage PrepareForSend(string entity, DesktopMessage message)
+        {
+            ArgumentNullException.ThrowIfNull(message);
+            EnsureEntityScope(entity);
+            var outbound = message.CopyForSend().ToServiceBusMessage();
+            foreach (var key in outbound.ApplicationProperties.Keys
+                .Where(key => Constants.AlwaysOmittedProperties.Contains(key, StringComparer.OrdinalIgnoreCase)).ToArray())
+                outbound.ApplicationProperties.Remove(key);
+            WcfReplayEnvelope.Retarget(outbound, () => new UriBuilder("sb", namespaceEndpoint.Host)
+            {
+                Path = namespaceEndpoint.AbsolutePath.TrimEnd('/') + "/" + entity
+            }.Uri);
+            return outbound;
+        }
+
+        public ServiceBusProcessor CreateProcessor(string queue, ServiceBusProcessorOptions options)
+        {
+            EnsureEntityScope(queue);
+            return client.CreateProcessor(queue, options);
         }
 
         public async Task<bool> QueueRequiresSessionAsync(string queue, CancellationToken cancellationToken)
         {
-            if (entityScope != null && !string.Equals(entityScope, queue, StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("The requested queue is outside the connection's entity scope.", nameof(queue));
-
+            EnsureEntityScope(queue);
             return (await administration.GetQueueAsync(queue, cancellationToken).ConfigureAwait(false)).Value.RequiresSession;
         }
 
-        public ServiceBusProcessor CreateProcessor(string queue, ServiceBusProcessorOptions options) =>
-            client.CreateProcessor(queue, options);
-
-        public ServiceBusSessionProcessor CreateSessionProcessor(string queue, ServiceBusSessionProcessorOptions options) =>
-            client.CreateSessionProcessor(queue, options);
+        public ServiceBusSessionProcessor CreateSessionProcessor(string queue, ServiceBusSessionProcessorOptions options)
+        {
+            EnsureEntityScope(queue);
+            return client.CreateSessionProcessor(queue, options);
+        }
 
         public ValueTask DisposeAsync() => client.DisposeAsync();
     }

@@ -446,6 +446,13 @@ namespace ServiceBusExplorer.Controls
             }
         }
 #else
+        internal void ClearQueues(bool scoped)
+        {
+            allRows.Clear();
+            PopulateGrid(allRows);
+            statusLabel.Text = scoped ? "Queue statistics are unavailable for scoped connections." : "Queue statistics not loaded.";
+        }
+
         internal void ShowQueues(IEnumerable<Azure.Messaging.ServiceBus.Administration.QueueRuntimeProperties> queues, string filterText)
         {
             allRows = queues.Select(queue => new DashboardRow

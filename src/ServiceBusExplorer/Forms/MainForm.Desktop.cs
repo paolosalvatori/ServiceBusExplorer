@@ -6,6 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using ServiceBusExplorer.Helpers;
 using ServiceBusExplorer.UIHelpers;
 using ServiceBusExplorer.UIHelpers.Theming;
 
@@ -16,6 +17,7 @@ namespace ServiceBusExplorer.Forms
         private MainForm()
         {
             InitializeComponent();
+            logOutFromEntraToolStripMenuItem.Click += logOutFromEntraToolStripMenuItem_Click;
             ThemeManager.SetHeaderBrandLogo(logoPictureBox);
             mainSplitterDistance = mainSplitContainer.SplitterDistance;
             splitterContainerDistance = splitContainer.SplitterDistance;
@@ -323,6 +325,20 @@ namespace ServiceBusExplorer.Forms
             if (!string.IsNullOrWhiteSpace(ex.InnerException?.Message))
             {
                 WriteToLog(string.Format(CultureInfo.CurrentCulture, InnerExceptionFormat, ex.InnerException.Message));
+            }
+        }
+
+        private void logOutFromEntraToolStripMenuItem_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                EntraCredentialFactory.ClearCache();
+                WriteToLog("Cleared cached Entra credentials for this app. You will need to sign in again next time you connect. "
+                    + "This does not sign you out of Entra in your browser, so a new sign-in may still pick the same account automatically.");
+            }
+            catch (Exception ex)
+            {
+                HandleException(ex);
             }
         }
 

@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team 
 //
@@ -174,7 +174,15 @@ namespace ServiceBusExplorer.Forms
             this.txtEventInfo.Name = "txtEventInfo";
             this.txtEventInfo.Paddings = new System.Windows.Forms.Padding(0);
             this.txtEventInfo.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.txtEventInfo.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("txtEventInfo.ServiceColors")));
+            this.txtEventInfo.ServiceColors = new FastColoredTextBoxNS.ServiceColors
+            {
+                CollapseMarkerForeColor = (System.Drawing.Color)resources.GetObject("txtEventInfo.CollapseMarkerForeColor"),
+                CollapseMarkerBackColor = (System.Drawing.Color)resources.GetObject("txtEventInfo.CollapseMarkerBackColor"),
+                CollapseMarkerBorderColor = (System.Drawing.Color)resources.GetObject("txtEventInfo.CollapseMarkerBorderColor"),
+                ExpandMarkerForeColor = (System.Drawing.Color)resources.GetObject("txtEventInfo.ExpandMarkerForeColor"),
+                ExpandMarkerBackColor = (System.Drawing.Color)resources.GetObject("txtEventInfo.ExpandMarkerBackColor"),
+                ExpandMarkerBorderColor = (System.Drawing.Color)resources.GetObject("txtEventInfo.ExpandMarkerBorderColor")
+            };
             this.txtEventInfo.Size = new System.Drawing.Size(708, 234);
             this.txtEventInfo.TabIndex = 39;
             this.txtEventInfo.Zoom = 100;
