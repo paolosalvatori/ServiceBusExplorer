@@ -120,7 +120,7 @@ namespace ServiceBusExplorer.Forms
             this.btnOk.Location = new System.Drawing.Point(616, 497);
             this.btnOk.Name = "btnOk";
             this.btnOk.Size = new System.Drawing.Size(72, 24);
-            this.btnOk.TabIndex = 7;
+            this.btnOk.TabIndex = 8;
             this.btnOk.Text = "Connect";
             this.btnOk.UseVisualStyleBackColor = false;
             this.btnOk.Click += new System.EventHandler(this.btnOk_Click);
@@ -139,7 +139,7 @@ namespace ServiceBusExplorer.Forms
             this.btnCancel.Location = new System.Drawing.Point(696, 497);
             this.btnCancel.Name = "btnCancel";
             this.btnCancel.Size = new System.Drawing.Size(72, 24);
-            this.btnCancel.TabIndex = 8;
+            this.btnCancel.TabIndex = 9;
             this.btnCancel.Text = "Cancel";
             this.btnCancel.UseVisualStyleBackColor = false;
             this.btnCancel.Click += new System.EventHandler(this.btnCancel_Click);
@@ -356,6 +356,7 @@ namespace ServiceBusExplorer.Forms
             this.txtEntityPath.ForeColor = System.Drawing.SystemColors.ControlText;
             this.txtEntityPath.Location = new System.Drawing.Point(16, 144);
             this.txtEntityPath.Name = "txtEntityPath";
+            this.txtEntityPath.TextChanged += new System.EventHandler(this.validation_TextChanged);
             this.txtEntityPath.Size = new System.Drawing.Size(336, 20);
             this.txtEntityPath.TabIndex = 6;
             this.toolTip.SetToolTip(this.txtEntityPath, "Gets or sets the entity path (queue, topic, or event hub name).");
@@ -383,7 +384,7 @@ namespace ServiceBusExplorer.Forms
             this.btnSave.Location = new System.Drawing.Point(536, 497);
             this.btnSave.Name = "btnSave";
             this.btnSave.Size = new System.Drawing.Size(72, 24);
-            this.btnSave.TabIndex = 6;
+            this.btnSave.TabIndex = 7;
             this.btnSave.Text = "Save";
             this.btnSave.UseVisualStyleBackColor = false;
             this.btnSave.Visible = false;
@@ -783,6 +784,18 @@ namespace ServiceBusExplorer.Forms
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.CancelButton = this.btnCancel;
             this.ClientSize = new System.Drawing.Size(784, 531);
+            this.rememberNamespaceService = new System.Windows.Forms.CheckBox();
+            this.rememberNamespaceService.Anchor = System.Windows.Forms.AnchorStyles.Bottom | System.Windows.Forms.AnchorStyles.Left;
+            this.rememberNamespaceService.AutoSize = true;
+            this.rememberNamespaceService.ForeColor = System.Drawing.SystemColors.ControlText;
+            this.rememberNamespaceService.Location = new System.Drawing.Point(188, 501);
+            this.rememberNamespaceService.Name = "rememberNamespaceService";
+            this.rememberNamespaceService.TabIndex = 6;
+            this.rememberNamespaceService.Text = "Remember this choice";
+            this.rememberNamespaceService.UseVisualStyleBackColor = true;
+            this.rememberNamespaceService.Visible = false;
+            this.toolTip.SetToolTip(this.rememberNamespaceService, "Save the service type after discovery confirms it. No credentials are changed.");
+            this.Controls.Add(this.rememberNamespaceService);
             this.Controls.Add(this.grouperConfigFileUse);
             this.Controls.Add(this.btnDelete);
             this.Controls.Add(this.btnRename);
@@ -849,6 +862,7 @@ namespace ServiceBusExplorer.Forms
         private System.Windows.Forms.ComboBox cboTransportType;
         private System.Windows.Forms.Label lblTransportType;
         private System.Windows.Forms.FlowLayoutPanel serviceChoices;
+        private System.Windows.Forms.CheckBox rememberNamespaceService;
         private System.Windows.Forms.Label lblSelectedEntities;
         private CheckBoxComboBox cboSelectedEntities;
         private System.Windows.Forms.Button btnSave;

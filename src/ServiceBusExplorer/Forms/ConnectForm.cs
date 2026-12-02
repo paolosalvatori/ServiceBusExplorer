@@ -306,6 +306,28 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
+        internal ServiceBusNamespace ProfileToRemember
+        {
+            get
+            {
+                GetSelectionState(out var type, out var hasStsEndpoint, out var profile);
+                return rememberNamespaceService.Checked && IsLegacySavedSasProfile(profile)
+                    && SavedCredentialsAreUnchanged(profile, type, hasStsEndpoint) ? profile : null;
+            }
+        }
+
+        private bool IsLegacySavedSasProfile(ServiceBusNamespace profile) =>
+            SelectedAuthMode == ServiceBusAuthMode.Sas && profile != null && !profile.IsEntra &&
+            profile.KnownSelection == null;
+
+        private bool SavedCredentialsAreUnchanged(ServiceBusNamespace profile, ServiceBusNamespaceType type, bool hasStsEndpoint) =>
+            UsesRawConnectionStringEditor(type, hasStsEndpoint)
+                ? txtUri.Text == profile.ConnectionString
+                : txtUri.Text == (profile.Uri ?? string.Empty) &&
+                  txtEntityPath.Text == (profile.EntityPath ?? string.Empty) &&
+                  txtIssuerName.Text == (profile.SharedAccessKeyName ?? string.Empty) &&
+                  txtIssuerSecret.Text == (profile.SharedAccessKey ?? string.Empty);
+
         private void btnCancel_Click(object sender, EventArgs e)
         {
             Close();
@@ -652,7 +674,14 @@ namespace ServiceBusExplorer.Forms
 
         private void validation_TextChanged(object sender, EventArgs e)
         {
-            GetSelectionState(out var connectionStringType, out var containsStsEndpoint, out _);
+            GetSelectionState(out var connectionStringType, out var containsStsEndpoint, out var profile);
+            var isLegacyProfile = IsLegacySavedSasProfile(profile);
+            var canRemember = isLegacyProfile && SavedCredentialsAreUnchanged(profile, connectionStringType, containsStsEndpoint);
+            rememberNamespaceService.Visible = canRemember;
+            if (!canRemember) rememberNamespaceService.Checked = false;
+            grouperFilters.GroupTitle = isLegacyProfile
+                ? "Choose a service for this saved connection"
+                : "Namespace service and filters";
 
             if (cboServiceBusNamespace.SelectedIndex == 0)
             {
@@ -734,6 +763,7 @@ namespace ServiceBusExplorer.Forms
 
             GetSelectionState(out var connectionStringType, out var containsStsEndpoint, out var selectedNamespace);
 
+            rememberNamespaceService.Checked = false;
             SetEmulatorChoices(false);
             SetService(selectedNamespace?.Selection?.Service);
             var customEntities = selectedNamespace?.Selection?.Service == NamespaceService.Custom
@@ -752,7 +782,7 @@ namespace ServiceBusExplorer.Forms
                 SetSelectedAuthMode(ServiceBusAuthMode.Sas);
                 UpdateConnectionSettingsUi(connectionStringType, containsStsEndpoint);
                 ClearConnectionFields();
-                btnOk.Enabled = false;
+                validation_TextChanged(sender, e);
                 return;
             }
 
