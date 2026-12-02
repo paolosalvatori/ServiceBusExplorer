@@ -1,4 +1,4 @@
-﻿using RuleDescription = ServiceBusExplorer.Helpers.RuleInfo;
+using RuleDescription = ServiceBusExplorer.Helpers.RuleInfo;
 using MessageCountDetails = ServiceBusExplorer.Helpers.EntityMessageCounts;
 using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
 using TopicDescription = ServiceBusExplorer.Helpers.TopicInfo;
@@ -259,6 +259,7 @@ namespace ServiceBusExplorer.Forms
         private CancellationTokenSource cancellationTokenSource = new CancellationTokenSource();
         private Task logTask;
         private List<TreeNode> treeNodesToLazyLoad = new List<TreeNode>();
+        private int serviceBusTreeLoadVersion;
         private EventGridLibrary eventGridLibrary;
         private CancellationTokenSource eventGridRefresh;
         private readonly EventGridSubscriptionLoads<TreeNode> eventGridSubscriptionLoads = new EventGridSubscriptionLoads<TreeNode>();
@@ -4781,15 +4782,15 @@ namespace ServiceBusExplorer.Forms
         private async Task ShowEntities(EntityType entityType)
         {
             var updating = false;
+            var loadVersion = ++serviceBusTreeLoadVersion;
 
             try
             {
                 if (serviceBusHelper != null && serviceBusHelper.NamespaceUri != null)
                 {
                     Cursor.Current = Cursors.WaitCursor;
-                    serviceBusTreeView.SuspendDrawing();
-                    serviceBusTreeView.SuspendLayout();
                     serviceBusTreeView.BeginUpdate();
+                    updating = true;
                     treeNodesToLazyLoad = new List<TreeNode>();
                     var queueListNode = FindNode(Constants.QueueEntities, rootNode);
                     var topicListNode = FindNode(Constants.TopicEntities, rootNode);
@@ -4802,6 +4803,7 @@ namespace ServiceBusExplorer.Forms
                     var loadEventHubs = !serviceBusHelper.IsEmulator && SelectedEntities.Contains(Constants.EventHubEntities) && (!isEntra || serviceBusHelper.IsEventHubNamespace);
                     var loadNotificationHubs = !serviceBusHelper.IsEmulator && !isEntra && SelectedEntities.Contains(Constants.NotificationHubEntities);
                     var loadRelays = !serviceBusHelper.IsEmulator && !isEntra && SelectedEntities.Contains(Constants.RelayEntities);
+                    var loadHelper = new ServiceBusHelper(WriteToLog, serviceBusHelper);
                     if (entityType == EntityType.All)
                     {
                         serviceBusTreeView.Nodes.Clear();
@@ -4838,7 +4840,110 @@ namespace ServiceBusExplorer.Forms
                             }
                         }
                     }
-                    updating = true;
+                    rootNode.Expand();
+                    serviceBusTreeView.EndUpdate();
+                    updating = false;
+                    // Publish the namespace skeleton before any network request.
+                    // Redraw must never remain disabled across an await.
+                    await Task.Yield();
+                    if (loadVersion != serviceBusTreeLoadVersion) return;
+                    if (loadQueues &&
+                        (entityType == EntityType.All ||
+                         entityType == EntityType.Queue))
+                    {
+                        try
+                        {
+                            var queues = await Task.Run(() => loadHelper.GetQueues(
+                                FilterExpressionHelper.QueueFilterExpression, ServerTimeout).ToList());
+                            if (loadVersion != serviceBusTreeLoadVersion) return;
+                            if (!queues.Any() && !string.IsNullOrEmpty(serviceBusHelper.EntityPath))
+                            {
+                                WriteToLog($"EntityPath '{serviceBusHelper.EntityPath}' is not a queue.");
+                            }
+                            queueListNode.Text = string.Format("{0} {1}", queues.Count(), string.IsNullOrWhiteSpace(FilterExpressionHelper.QueueFilterExpression)
+                                ? Constants.QueueEntities
+                                : FilteredQueueEntities);
+
+                            queueListNode.Nodes.Clear();
+                            if (queues != null)
+                            {
+                                foreach (var queue in queues)
+                                {
+                                    if (string.IsNullOrWhiteSpace(queue.Path))
+                                    {
+                                        continue;
+                                    }
+                                    CreateNode(queue.Path, queue, queueListNode, true);
+                                }
+                            }
+                            queueListNode.Expand();
+                            if (entityType == EntityType.Queue)
+                            {
+                                serviceBusTreeView.SelectedNode = queueListNode;
+                                serviceBusTreeView.SelectedNode.EnsureVisible();
+                                HandleNodeMouseClick(queueListNode);
+                            }
+                        }
+                        catch (Exception ex) when (IsEntityCategoryFailure(ex))
+                        {
+                            if (loadVersion != serviceBusTreeLoadVersion) return;
+                            if (ex is AggregateException)
+                            {
+                                ex = ((AggregateException)ex).InnerExceptions.First();
+                            }
+                            WriteToLog($"Failed to retrieve Service Bus queues. Exception: {ex}");
+                            serviceBusTreeView.Nodes.Remove(queueListNode);
+                        }
+                    }
+                    if (loadTopics &&
+                        (entityType == EntityType.All ||
+                         entityType == EntityType.Topic))
+                    {
+                        try
+                        {
+                            var topics = await Task.Run(() => loadHelper.GetTopics(
+                                FilterExpressionHelper.TopicFilterExpression, ServerTimeout).ToList());
+                            if (loadVersion != serviceBusTreeLoadVersion) return;
+                            if (!topics.Any() && !string.IsNullOrEmpty(serviceBusHelper.EntityPath))
+                            {
+                                WriteToLog($"EntityPath '{serviceBusHelper.EntityPath}' is not a topic.");
+                            }
+                            topicListNode.Text = string.Format("{0} {1}", topics.Count(), string.IsNullOrWhiteSpace(FilterExpressionHelper.TopicFilterExpression)
+                                ? Constants.TopicEntities
+                                : FilteredTopicEntities);
+                            topicListNode.Nodes.Clear();
+                            if (topics != null)
+                            {
+                                foreach (var topic in topics)
+                                {
+                                    if (string.IsNullOrWhiteSpace(topic.Path))
+                                    {
+                                        continue;
+                                    }
+                                    var entityNode = CreateNode(topic.Path, topic, topicListNode, true);
+                                    LazyLoadNode(entityNode);
+                                }
+
+                            }
+                            topicListNode.Expand();
+                            if (entityType == EntityType.Topic)
+                            {
+                                serviceBusTreeView.SelectedNode = topicListNode;
+                                serviceBusTreeView.SelectedNode.EnsureVisible();
+                                HandleNodeMouseClick(topicListNode);
+                            }
+                        }
+                        catch (Exception ex) when (IsEntityCategoryFailure(ex))
+                        {
+                            if (loadVersion != serviceBusTreeLoadVersion) return;
+                            if (ex is AggregateException)
+                            {
+                                ex = ((AggregateException)ex).InnerExceptions.First();
+                            }
+                            WriteToLog($"Failed to retrieve Service Bus topics. Exception: {ex}");
+                            serviceBusTreeView.Nodes.Remove(topicListNode);
+                        }
+                    }
                     if (serviceBusHelper.IsCloudNamespace)
                     {
                         if (loadEventHubs &&
@@ -4887,7 +4992,8 @@ namespace ServiceBusExplorer.Forms
                             {
                                 try
                                 {
-                                    var notificationHubs = await serviceBusHelper.NotificationHubNamespaceManager.GetNotificationHubsAsync();
+                                    var notificationHubs = await loadHelper.NotificationHubNamespaceManager.GetNotificationHubsAsync();
+                                    if (loadVersion != serviceBusTreeLoadVersion) return;
                                     notificationHubListNode.Nodes.Clear();
                                     if (notificationHubs != null)
                                     {
@@ -4933,7 +5039,8 @@ namespace ServiceBusExplorer.Forms
                         {
                             try
                             {
-                                var relayServices = serviceBusHelper.GetRelays(MainForm.SingletonMainForm.ServerTimeout);
+                            var relayServices = await Task.Run(() => loadHelper.GetRelays(ServerTimeout).ToList());
+                            if (loadVersion != serviceBusTreeLoadVersion) return;
 
                                 relayServiceListNode.Text = Constants.RelayEntities;
 
@@ -4968,97 +5075,6 @@ namespace ServiceBusExplorer.Forms
                         }
                     }
 
-                    if (loadQueues &&
-                        (entityType == EntityType.All ||
-                         entityType == EntityType.Queue))
-                    {
-                        try
-                        {
-                            var queues = serviceBusHelper.GetQueues(FilterExpressionHelper.QueueFilterExpression,
-                                MainForm.SingletonMainForm.ServerTimeout);
-                            if (!queues.Any() && !string.IsNullOrEmpty(serviceBusHelper.EntityPath))
-                            {
-                                WriteToLog($"EntityPath '{serviceBusHelper.EntityPath}' is not a queue.");
-                            }
-                            queueListNode.Text = string.Format("{0} {1}", queues.Count(), string.IsNullOrWhiteSpace(FilterExpressionHelper.QueueFilterExpression)
-                                ? Constants.QueueEntities
-                                : FilteredQueueEntities);
-
-                            queueListNode.Nodes.Clear();
-                            if (queues != null)
-                            {
-                                foreach (var queue in queues)
-                                {
-                                    if (string.IsNullOrWhiteSpace(queue.Path))
-                                    {
-                                        continue;
-                                    }
-                                    CreateNode(queue.Path, queue, queueListNode, true);
-                                }
-                            }
-                            if (entityType == EntityType.Queue)
-                            {
-                                serviceBusTreeView.SelectedNode = queueListNode;
-                                serviceBusTreeView.SelectedNode.EnsureVisible();
-                                HandleNodeMouseClick(queueListNode);
-                            }
-                        }
-                        catch (Exception ex) when (IsEntityCategoryFailure(ex))
-                        {
-                            if (ex is AggregateException)
-                            {
-                                ex = ((AggregateException)ex).InnerExceptions.First();
-                            }
-                            WriteToLog($"Failed to retrieve Service Bus queues. Exception: {ex}");
-                            serviceBusTreeView.Nodes.Remove(queueListNode);
-                        }
-                    }
-                    if (loadTopics &&
-                        (entityType == EntityType.All ||
-                         entityType == EntityType.Topic))
-                    {
-                        try
-                        {
-                            var topics = serviceBusHelper.GetTopics(FilterExpressionHelper.TopicFilterExpression,
-                                MainForm.SingletonMainForm.ServerTimeout);
-                            if (!topics.Any() && !string.IsNullOrEmpty(serviceBusHelper.EntityPath))
-                            {
-                                WriteToLog($"EntityPath '{serviceBusHelper.EntityPath}' is not a topic.");
-                            }
-                            topicListNode.Text = string.Format("{0} {1}", topics.Count(), string.IsNullOrWhiteSpace(FilterExpressionHelper.TopicFilterExpression)
-                                ? Constants.TopicEntities
-                                : FilteredTopicEntities);
-                            topicListNode.Nodes.Clear();
-                            if (topics != null)
-                            {
-                                foreach (var topic in topics)
-                                {
-                                    if (string.IsNullOrWhiteSpace(topic.Path))
-                                    {
-                                        continue;
-                                    }
-                                    var entityNode = CreateNode(topic.Path, topic, topicListNode, true);
-                                    LazyLoadNode(entityNode);
-                                }
-
-                            }
-                            if (entityType == EntityType.Topic)
-                            {
-                                serviceBusTreeView.SelectedNode = topicListNode;
-                                serviceBusTreeView.SelectedNode.EnsureVisible();
-                                HandleNodeMouseClick(topicListNode);
-                            }
-                        }
-                        catch (Exception ex) when (IsEntityCategoryFailure(ex))
-                        {
-                            if (ex is AggregateException)
-                            {
-                                ex = ((AggregateException)ex).InnerExceptions.First();
-                            }
-                            WriteToLog($"Failed to retrieve Service Bus topics. Exception: {ex}");
-                            serviceBusTreeView.Nodes.Remove(topicListNode);
-                        }
-                    }
                     queueListNode?.Expand();
                     topicListNode?.Expand();
                     eventHubListNode?.Expand();
@@ -5083,12 +5099,9 @@ namespace ServiceBusExplorer.Forms
             {
                 if (updating)
                 {
-                    serviceBusTreeView.ResumeDrawing();
-                    serviceBusTreeView.ResumeLayout();
                     serviceBusTreeView.EndUpdate();
-                    serviceBusTreeView.Refresh();
-                    InvalidateTreeViewFilter();
                 }
+                if (loadVersion == serviceBusTreeLoadVersion) InvalidateTreeViewFilter();
                 Cursor.Current = Cursors.Default;
             }
 

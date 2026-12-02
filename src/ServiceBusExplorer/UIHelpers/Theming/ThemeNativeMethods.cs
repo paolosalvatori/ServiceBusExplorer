@@ -2,6 +2,7 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 
 namespace ServiceBusExplorer.UIHelpers.Theming
@@ -16,6 +17,73 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
         [DllImport("user32.dll")]
         private static extern int ReleaseDC(IntPtr window, IntPtr deviceContext);
+
+        [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+        private static extern int SetWindowTheme(IntPtr window, string applicationName, string classList);
+
+        private static readonly ConditionalWeakTable<Control, InputThemeState> inputThemes =
+            new ConditionalWeakTable<Control, InputThemeState>();
+
+        private sealed class InputThemeState
+        {
+            public IntPtr Handle;
+            public bool Dark;
+        }
+
+        internal static void ApplyInputTheme(Control control, bool newHandle = false)
+        {
+            if (!control.IsHandleCreated || !(control is TextBoxBase || control is UpDownBase || control is ComboBox))
+                return;
+            var state = inputThemes.GetValue(control, _ => new InputThemeState());
+            if (newHandle || state.Handle != control.Handle)
+            {
+                state.Handle = control.Handle;
+                state.Dark = false;
+            }
+            var dark = ThemeManager.IsDark;
+            if (state.Dark == dark) return;
+            // Empty theme names disable the native hot border. Null restores the OS theme.
+            // Our palette supplies the dark surface and border without a light hover frame first.
+            var result = SetWindowTheme(control.Handle, dark ? string.Empty : null, dark ? string.Empty : null);
+            if (result >= 0)
+                state.Dark = dark;
+            else
+                Trace.WriteLine($"Unable to apply input theme (HRESULT 0x{result:X8}).");
+        }
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr BeginPaint(IntPtr window, out PaintStruct paint);
+
+        [DllImport("user32.dll")]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EndPaint(IntPtr window, ref PaintStruct paint);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct PaintStruct
+        {
+            public IntPtr DeviceContext;
+            public int Erase;
+            public NativeRectangle PaintRectangle;
+            public int Restore;
+            public int IncrementalUpdate;
+            [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)]
+            public byte[] Reserved;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NativeRectangle
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
+        internal static void EnableBufferedPainting(Control control)
+        {
+            if (!control.IsHandleCreated) return;
+            if (control is TreeView)
+                NativeMethods.SendMessage(control.Handle, 0x112C, 0x0004, 0x0004); // TVS_EX_DOUBLEBUFFER
+            else if (control is ListView)
+                NativeMethods.SendMessage(control.Handle, 0x1036, 0x10000, 0x10000); // LVS_EX_DOUBLEBUFFER
+        }
 
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
@@ -145,13 +213,67 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
             protected override void WndProc(ref Message m)
             {
+                var themed = ThemeManager.IsThemed && tabs.TabCount > 0 &&
+                    tabs.Alignment == TabAlignment.Top && !tabs.Multiline;
+                if (themed && m.Msg == 0x0014) // WM_ERASEBKGND
+                {
+                    // The complete themed frame is painted below; do not expose a native erase.
+                    m.Result = new IntPtr(1);
+                    return;
+                }
+                if (themed && m.Msg == 0x000F && tabs.ClientSize.Width > 0 && tabs.ClientSize.Height > 0)
+                {
+                    PaintBuffered();
+                    m.Result = IntPtr.Zero;
+                    return;
+                }
+
                 base.WndProc(ref m);
-                if ((m.Msg != 0x000F && m.Msg != 0x0317 && m.Msg != 0x0318) ||
-                    !ThemeManager.IsThemed || tabs.TabCount == 0 ||
-                    tabs.Alignment != TabAlignment.Top || tabs.Multiline)
+                if (!themed || (m.Msg != 0x0317 && m.Msg != 0x0318) || m.WParam == IntPtr.Zero)
                     return;
 
-                using (var graphics = m.Msg == 0x000F ? Graphics.FromHwnd(Handle) : Graphics.FromHdc(m.WParam))
+                using (var graphics = Graphics.FromHdc(m.WParam))
+                    PaintFrame(graphics);
+            }
+
+            private void PaintBuffered()
+            {
+                var context = BeginPaint(Handle, out var paint);
+                try
+                {
+                    if (context == IntPtr.Zero) return;
+                    using (var bitmap = new Bitmap(tabs.ClientSize.Width, tabs.ClientSize.Height,
+                        System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+                    using (var buffer = Graphics.FromImage(bitmap))
+                    {
+                        var bufferContext = buffer.GetHdc();
+                        try
+                        {
+                            // Print the native tab surface into memory, including owner-drawn tabs.
+                            var print = Message.Create(Handle, 0x0318, bufferContext, new IntPtr(0x0C));
+                            base.WndProc(ref print); // WM_PRINTCLIENT, PRF_CLIENT | PRF_ERASEBKGND
+                        }
+                        finally
+                        {
+                            buffer.ReleaseHdc(bufferContext);
+                        }
+                        PaintFrame(buffer);
+                        using (var screen = Graphics.FromHdc(context))
+                        {
+                            // Tab pages own their contents; never blit over their child HWNDs.
+                            screen.ExcludeClip(tabs.DisplayRectangle);
+                            screen.DrawImageUnscaled(bitmap, 0, 0);
+                        }
+                    }
+                }
+                finally
+                {
+                    EndPaint(Handle, ref paint);
+                }
+            }
+
+            private void PaintFrame(Graphics graphics)
+            {
                 using (var background = new SolidBrush(ThemeManager.Palette.Background))
                 using (var border = new Pen(ThemeManager.Palette.Border))
                 {
