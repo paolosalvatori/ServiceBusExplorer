@@ -106,9 +106,10 @@ namespace ServiceBusExplorer.Tests.Forms
         }
 
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void AmbiguousSavedMenuAndShortcutOpenPrefilledDialog(bool useShortcut)
+        [InlineData("menu")]
+        [InlineData("shortcut")]
+        [InlineData("startup")]
+        public void AmbiguousSavedConnectionOpensPrefilledDialog(string entryPoint)
         {
             RunOnStaThread(() =>
             {
@@ -130,6 +131,7 @@ namespace ServiceBusExplorer.Tests.Forms
                     Assert.Equal(Keys.Control | Keys.D1, item.ShortcutKeys);
                     string selectedKey = null;
                     bool? enabled = null;
+                    bool? rememberOffered = null;
                     using var timer = new System.Windows.Forms.Timer { Interval = 20 };
                     timer.Tick += (_, __) =>
                     {
@@ -138,10 +140,20 @@ namespace ServiceBusExplorer.Tests.Forms
                         timer.Stop();
                         selectedKey = GetComboBox(form, ControlNameServiceBusNamespace).Text;
                         enabled = FindControl<Button>(form, "btnOk").Enabled;
+                        var remember = FindControl<CheckBox>(form, "rememberNamespaceService");
+                        rememberOffered = remember.Visible && !remember.Checked;
+                        remember.Checked = true;
                         form.Close();
                     };
                     timer.Start();
-                    if (useShortcut)
+                    if (entryPoint == "startup")
+                    {
+                        SetMainField(main, "argumentName", "/n");
+                        SetMainField(main, "argumentValue", SavedProfileKey);
+                        typeof(MainForm).GetMethod("MainForm_Shown", BindingFlags.NonPublic | BindingFlags.Instance)
+                            .Invoke(main, new object[] { main, EventArgs.Empty });
+                    }
+                    else if (entryPoint == "shortcut")
                     {
                         var handled = typeof(ToolStripMenuItem).GetMethod("ProcessCmdKey", BindingFlags.Instance | BindingFlags.NonPublic)
                             .Invoke(item, new object[] { new Message(), Keys.Control | Keys.D1 });
@@ -150,10 +162,55 @@ namespace ServiceBusExplorer.Tests.Forms
                     else item.PerformClick();
                     Assert.Equal(SavedProfileKey, selectedKey);
                     Assert.Equal(false, enabled);
+                    Assert.Equal(true, rememberOffered);
+                    Assert.Null(helper.ServiceBusNamespaces[SavedProfileKey].KnownSelection);
                     Assert.Null(helper.NamespaceUri);
                 }
                 finally { SetPrivateStaticField(typeof(MainForm), "mainSingletonMainForm", null); }
             });
+        }
+
+        [Fact]
+        public void RememberIsOptInAndOnlyAppliesToUnchangedLegacyProfiles()
+        {
+            RunOnStaThread(() =>
+            {
+                ResetManualConnectionState();
+                var helper = new ServiceBusHelper((_, __) => { });
+                var profile = ServiceBusNamespace.GetServiceBusNamespace(SavedProfileKey, LocalSas, (_, __) => { });
+                helper.ServiceBusNamespaces[SavedProfileKey] = profile;
+                using var form = new ConnectForm(helper, ConfigFileUse.ApplicationConfig, null);
+                form.Show();
+                form.SelectProfile(SavedProfileKey);
+                var remember = FindControl<CheckBox>(form, "rememberNamespaceService");
+                Assert.True(remember.Visible);
+                Assert.False(remember.Checked);
+                FindControl<RadioButton>(form, "radioServiceBus").PerformClick();
+                Assert.Null(form.ProfileToRemember);
+                remember.Checked = true;
+                Assert.Same(profile, form.ProfileToRemember);
+                GetTextBox(form, ControlNameEntityPath).Text = "other";
+                Assert.Null(form.ProfileToRemember);
+                Assert.False(remember.Visible);
+                Assert.False(remember.Checked);
+                form.SelectProfile(null, LocalSas);
+                Assert.False(remember.Visible);
+                Assert.Null(form.ProfileToRemember);
+            });
+        }
+
+        [Fact]
+        public void ServiceConfirmationRequiresDiscoveryAndEverySelectedCustomGroup()
+        {
+            var ordinary = new NamespaceSelection(NamespaceService.ServiceBus);
+            var custom = new NamespaceSelection(NamespaceService.Custom, new[] { Constants.QueueEntities, Constants.EventHubEntities });
+            var results = new System.Collections.Generic.HashSet<string>();
+            Assert.False(MainForm.IsNamespaceServiceConfirmed(ordinary, results));
+            results.Add(Constants.QueueEntities);
+            Assert.True(MainForm.IsNamespaceServiceConfirmed(ordinary, results));
+            Assert.False(MainForm.IsNamespaceServiceConfirmed(custom, results));
+            results.Add(Constants.EventHubEntities);
+            Assert.True(MainForm.IsNamespaceServiceConfirmed(custom, results));
         }
 
         [Theory]
@@ -325,7 +382,9 @@ namespace ServiceBusExplorer.Tests.Forms
 
                     var previous = new PendingEventHubDiscovery { NamespaceUri = new Uri("sb://previous.servicebus.windows.net/") };
                     bind.Invoke(main, new object[] { previous, new NamespaceSelection(NamespaceService.EventHubs).Entities });
-                    var outstanding = (Task)refresh.Invoke(main, new object[] { EntityType.All });
+                    var confirmations = new System.Collections.Generic.HashSet<string>();
+                    var discovery = typeof(MainForm).GetMethod("ShowEntitiesWithDiscovery", BindingFlags.NonPublic | BindingFlags.Instance);
+                    var outstanding = (Task)discovery.Invoke(main, new object[] { EntityType.All, confirmations });
                     Assert.Equal(1, previous.Calls);
                     Assert.False(outstanding.IsCompleted);
                     Select(NamespaceService.ServiceBus);
@@ -335,6 +394,8 @@ namespace ServiceBusExplorer.Tests.Forms
                     if (lateFailure) previous.Pending.SetException(new InvalidOperationException("late failure"));
                     else previous.Pending.SetResult(new[] { new Microsoft.ServiceBus.Messaging.EventHubDescription("old-hub") });
                     CompleteOnUi(outstanding);
+                    Assert.Empty(confirmations);
+
                     Assert.Same(activeRoot, tree.Nodes[0]);
                     Assert.Same(activeRoot, tree.SelectedNode);
                     Assert.Empty(tree.Nodes.Find("old-hub", true));
@@ -354,6 +415,14 @@ namespace ServiceBusExplorer.Tests.Forms
                     }
                     Assert.Equal(before, calls.Count);
                     Assert.Empty(log);
+
+                    var current = new PendingEventHubDiscovery { NamespaceUri = new Uri("sb://current.servicebus.windows.net/") };
+                    bind.Invoke(main, new object[] { current, new NamespaceSelection(NamespaceService.EventHubs).Entities });
+                    var currentLoad = (Task)discovery.Invoke(main, new object[] { EntityType.All, confirmations });
+                    if (lateFailure) current.Pending.SetException(new UnauthorizedAccessException());
+                    else current.Pending.SetResult(Array.Empty<Microsoft.ServiceBus.Messaging.EventHubDescription>());
+                    CompleteOnUi(currentLoad);
+                    Assert.Equal(!lateFailure, confirmations.Contains(Constants.EventHubEntities));
                 }
                 finally { SetPrivateStaticField(typeof(MainForm), "mainSingletonMainForm", null); }
             });
