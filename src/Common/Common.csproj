@@ -1,11 +1,13 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <ProjectGuid>{DE07DBEB-D772-49BA-BCEB-A7CE29308AE3}</ProjectGuid>
     <RootNamespace>ServiceBusExplorer.Common</RootNamespace>
     <AssemblyName>ServiceBusExplorer.Common</AssemblyName>
-    <TargetFramework>net472</TargetFramework>
+    <TargetFramework Condition="'$(IsDesktopPilot)' != 'true'">net472</TargetFramework>
+    <TargetFramework Condition="'$(IsDesktopPilot)' == 'true'">net11.0-windows</TargetFramework>
+    <UseWindowsForms Condition="'$(IsDesktopPilot)' == 'true'">true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
-    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <OutputPath Condition="'$(IsDesktopPilot)' != 'true'">bin\$(Configuration)\</OutputPath>
     <AssemblyVersion>1.0.0.1</AssemblyVersion>
     <NoWarn>7035</NoWarn>
   </PropertyGroup>
@@ -27,10 +29,15 @@
 
     <PackageReference Include="Azure.ResourceManager.EventHubs" />
 
-    <PackageReference Include="WindowsAzure.ServiceBus" />
+    <PackageReference Include="System.ServiceModel.Primitives" Condition="'$(IsDesktopPilot)' == 'true'" />
+    <PackageReference Include="WindowsAzure.ServiceBus" Condition="'$(IsDesktopPilot)' != 'true'" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Remove="Pilot\**\*.cs" Condition="'$(IsDesktopPilot)' != 'true'" />
     <InternalsVisibleTo Include="ServiceBusExplorer.Tests" />
+    <InternalsVisibleTo Include="ServiceBusExplorer.Pilot.Tests" Condition="'$(IsDesktopPilot)' == 'true'" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IsDesktopPilot)' != 'true'">
     <Reference Include="System.Configuration" />
     <Reference Include="System.IdentityModel" />
     <Reference Include="System.Net" />

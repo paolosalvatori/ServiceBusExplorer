@@ -1,6 +1,8 @@
-﻿using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
+#if NETFRAMEWORK
+using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
 using TopicDescription = ServiceBusExplorer.Helpers.TopicInfo;
 using SubscriptionDescription = ServiceBusExplorer.Helpers.SubscriptionInfo;
+#endif
 #region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team
@@ -28,7 +30,12 @@ using FastColoredTextBoxNS;
 using Azure.Messaging.ServiceBus;
 using Azure.Messaging.ServiceBus.Administration;
 using System.Threading.Tasks;
+#if NETFRAMEWORK
 using Microsoft.ServiceBus.Messaging;
+#else
+using BrokeredMessage = ServiceBusExplorer.Helpers.DesktopMessage;
+using ServiceBusHelper = ServiceBusExplorer.Helpers.DesktopServiceBusConnection;
+#endif
 using ServiceBusExplorer.Helpers;
 using ServiceBusExplorer.UIHelpers;
 using ServiceBusExplorer.Utilities.Helpers;
@@ -89,17 +96,21 @@ namespace ServiceBusExplorer.Forms
         #endregion
 
         #region Private Instance Fields
+#if NETFRAMEWORK
         QueueType queueType = QueueType.NotSet;
 
         readonly IEnumerable<BrokeredMessage> brokeredMessages;
+#endif
         readonly BrokeredMessage brokeredMessage;
         readonly ServiceBusHelper serviceBusHelper;
         readonly WriteToLogDelegate writeToLog;
         readonly BindingSource bindingSource = new BindingSource();
         private string initialMessageText;
+#if NETFRAMEWORK
         private BodyType originalBodyType;
         readonly QueueDescription queueDescription; // Might be null
         readonly SubscriptionWrapper subscriptionWrapper; // Might be null
+#endif
         #endregion
 
         #region Private Static Fields
@@ -177,7 +188,11 @@ namespace ServiceBusExplorer.Forms
             // Create the Type column
             var comboBoxColumn = new DataGridViewComboBoxColumn
             {
+#if NETFRAMEWORK
                 DataSource = Types,
+#else
+                DataSource = Types.Concat(brokeredMessage.Properties.Values.Select(GetShortValueTypeName)).Distinct().ToList(),
+#endif
                 DataPropertyName = PropertyType,
                 Name = PropertyType,
                 Width = 90,
@@ -219,6 +234,7 @@ namespace ServiceBusExplorer.Forms
             // Get Brokered Message Inspector classes
             cboSenderInspector.Items.Add(SelectBrokeredMessageInspector);
             cboSenderInspector.SelectedIndex = 0;
+#if NETFRAMEWORK
 
             if (serviceBusHelper.BrokeredMessageInspectors == null)
             {
@@ -229,7 +245,16 @@ namespace ServiceBusExplorer.Forms
                 cboSenderInspector.Items.Add(key);
             }
         }
+#else
+            ConfigureEditorLayout();
+            cboSenderInspector.Enabled = false;
+            chkRemove.Visible = false;
+            btnSubmit.Enabled = serviceBusHelper != null;
+            cboBodyType.Enabled = false;
+        }
+#endif
 
+#if NETFRAMEWORK
         public MessageForm(QueueDescription queueDescription, QueueType queueType, BrokeredMessage brokeredMessage,
             ServiceBusHelper serviceBusHelper, WriteToLogDelegate writeToLog) :
             this(brokeredMessage, serviceBusHelper, writeToLog)
@@ -298,6 +323,7 @@ namespace ServiceBusExplorer.Forms
             this.queueType = queueType;
             this.subscriptionWrapper = subscriptionWrapper;
         }
+#endif
         #endregion
 
         #region Event Handlers
@@ -330,10 +356,12 @@ namespace ServiceBusExplorer.Forms
             txtMessageText.Focus();
             txtMessageText.SelectionLength = 0;
 
+#if NETFRAMEWORK
             if (queueType == QueueType.Deadletter || queueType == QueueType.TransferDeadletter)
             {
                 chkRemove.Visible = true;
             }
+#endif
         }
 
         private void grouperMessageCustomProperties_CustomPaint(PaintEventArgs e)
@@ -375,6 +403,7 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
+#if NETFRAMEWORK
         internal BrokeredMessage BuildMessageForResubmission(BrokeredMessage source)
         {
             var editedText = brokeredMessage != null && !string.Equals(txtMessageText.Text, initialMessageText, StringComparison.Ordinal)
@@ -642,6 +671,7 @@ namespace ServiceBusExplorer.Forms
             return new SelectEntityForm(SelectEntityDialogTitle, SelectEntityGrouperTitle,
                  SelectEntityLabelText);
         }
+#endif
 
         private void HandleException(Exception ex)
         {
@@ -670,6 +700,7 @@ namespace ServiceBusExplorer.Forms
                                      cboSenderInspector.Size.Height + 1);
         }
 
+#if NETFRAMEWORK
         private void btnSave_Click(object sender, EventArgs e)
         {
             if (string.IsNullOrWhiteSpace(txtMessageText.Text))
@@ -695,10 +726,15 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
+#endif
         private string CreateFileName()
         {
             return string.Format(MessageFileFormat,
+#if NETFRAMEWORK
                                  CultureInfo.CurrentCulture.TextInfo.ToTitleCase(serviceBusHelper.Namespace),
+#else
+                                 serviceBusHelper?.FullyQualifiedNamespace ?? "Offline",
+#endif
                                  DateTime.Now.ToString(CultureInfo.InvariantCulture).Replace('/', '-').Replace(':', '-'));
         }
 
@@ -724,11 +760,15 @@ namespace ServiceBusExplorer.Forms
 
         void InitializeMessageTextControl(BrokeredMessage message)
         {
+#if NETFRAMEWORK
             string messageText;
             if (ServiceBusMessageAdapter.TryGetReplayText(message, out messageText))
                 originalBodyType = BodyType.String;
             else
                 messageText = serviceBusHelper.GetMessageText(message, MainForm.SingletonMainForm?.UseAscii ?? false, out originalBodyType);
+#else
+            string messageText = message?.BodyText ?? string.Empty;
+#endif
 
             if (chkAutoindent.Checked && JsonSerializerHelper.IsJson(messageText))
             {
@@ -746,11 +786,13 @@ namespace ServiceBusExplorer.Forms
                 txtMessageText.Text = messageText;
             }
             initialMessageText = txtMessageText.Text;
+#if NETFRAMEWORK
             if (ServiceBusReceivedMessageAdapter.HasStructuredBody(message))
             {
                 originalBodyType = BodyType.Stream;
                 grouperMessageText.GroupTitle = "AMQP preview (editing sends UTF-8 Data)";
             }
+#endif
         }
 
         #endregion

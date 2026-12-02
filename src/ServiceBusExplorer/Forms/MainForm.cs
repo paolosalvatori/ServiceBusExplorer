@@ -1,4 +1,5 @@
-﻿using RuleDescription = ServiceBusExplorer.Helpers.RuleInfo;
+﻿#if NETFRAMEWORK
+using RuleDescription = ServiceBusExplorer.Helpers.RuleInfo;
 using MessageCountDetails = ServiceBusExplorer.Helpers.EntityMessageCounts;
 using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
 using TopicDescription = ServiceBusExplorer.Helpers.TopicInfo;
@@ -61,18 +62,17 @@ using System.Windows.Forms;
 using ServiceBusExplorer.UIHelpers.Theming;
 #endregion
 
+#endif
 namespace ServiceBusExplorer.Forms
 {
     public partial class MainForm : ThemedForm
     {
+#if NETFRAMEWORK
         #region Private Constants
         //***************************
         // Formats
         //***************************
         private const string DateFormat = "<{0,2:00}:{1,2:00}:{2,2:00}> {3}";
-        private const string ExceptionFormat = "Exception: {0}";
-        private const string InnerExceptionFormat = "InnerException: {0}";
-        private const string LogFileNameFormat = "ServiceBusExplorer {0}.txt";
         private const string EntityFileNameFormat = "{0} {1} {2}.xml";
         private const string EntitiesFileNameFormat = "{0} {1}.xml";
         private const string UrlSegmentFormat = "{0}/{1}";
@@ -171,12 +171,9 @@ namespace ServiceBusExplorer.Forms
         private const string ConsumerGroupEntity = "Consumer Group";
         private const string NotificationHubEntity = "Notification Hub";
         private const string Entity = "Entity";
-        private const string SaveAsTitle = "Save Log As";
         private const string SaveEntityAsTitle = "Save File As";
         private const string OpenEntityAsTitle = "Open File";
-        private const string SaveAsExtension = "txt";
         private const string XmlExtension = "xml";
-        private const string SaveAsFilter = "Text Documents|*.txt";
         private const string XmlFilter = "XML Files|*.xml";
         private const string ImportToolStripMenuItemName = "importEntityMenuItem2";
         private const string ImportToolStripMenuItemText = "Import Entities";
@@ -226,8 +223,6 @@ namespace ServiceBusExplorer.Forms
         //***************************
         // Sizes
         //***************************
-        private const int ControlMinWidth = 816;
-        private const int ControlMinHeight = 345;
         #endregion
 
         #region Private Instance Fields
@@ -241,11 +236,7 @@ namespace ServiceBusExplorer.Forms
         private int savedConnectionsWheelDelta;
         private string messageFile;
         private bool importing;
-        private readonly int mainSplitterDistance;
-        private readonly int splitterContainerDistance;
         private ConfigFileUse configFileUse;
-        private decimal treeViewFontSize;
-        private decimal logFontSize;
         private bool showMessageCount = true;
         private bool saveMessageToFile = true;
         private bool savePropertiesToFile = true;
@@ -273,7 +264,6 @@ namespace ServiceBusExplorer.Forms
         #endregion
 
         #region Private Static Fields
-        private static MainForm mainSingletonMainForm;
         private static IWebProxy initialDefaultWebProxy;
 
         private static IDictionary<string, Func<MessageCountDetails, long>> messageCountRetriever = new Dictionary<string, Func<MessageCountDetails, long>>
@@ -290,15 +280,14 @@ namespace ServiceBusExplorer.Forms
         /// <summary>
         /// Initializes a new instance of the MainForm class.
         /// </summary>
-        public MainForm(string logMessage)
+        public MainForm(string logMessage) : this()
         {
-            InitializeComponent();
+            BindFrameworkCommands();
             EntraWindowOwners.Register(this, mainWindow: true);
             queueContextMenuStrip.Opening += (_, __) => UpdateRenameAvailability();
             topicContextMenuStrip.Opening += (_, __) => UpdateRenameAvailability();
             eventGridRootContextMenuStrip = new ContextMenuStrip(components);
             eventGridRootContextMenuStrip.Items.Add("Refresh Event Grid Topics", null, async (sender, args) => await ShowEventGridEntities());
-            ThemeManager.SetHeaderBrandLogo(logoPictureBox);
             logTask = Task.Factory.StartNew(AsyncWriteToLog).ContinueWith(t =>
             {
                 if (t.IsFaulted && t.Exception != null)
@@ -306,12 +295,7 @@ namespace ServiceBusExplorer.Forms
                     WriteToLog(t.Exception.Message);
                 }
             });
-            mainSplitterDistance = mainSplitContainer.SplitterDistance;
-            splitterContainerDistance = splitContainer.SplitterDistance;
-            treeViewFontSize = (decimal)serviceBusTreeView.Font.Size;
-            logFontSize = (decimal)lstLog.Font.Size;
             Trace.Listeners.Add(new LogTraceListener(MainForm.StaticWriteToLog));
-            mainSingletonMainForm = this;
             serviceBusHelper = new ServiceBusHelper(WriteToLog);
             serviceBusHelper.OnCreate += serviceBusHelper_OnCreate;
             serviceBusHelper.OnDelete += serviceBusHelper_OnDelete;
@@ -350,6 +334,170 @@ namespace ServiceBusExplorer.Forms
             InitializeDashboard();
 
             WriteToLog(logMessage);
+        }
+
+        private void BindFrameworkCommands()
+        {
+            this.connectUsingEntraToolStripMenuItem.Click += new System.EventHandler(this.connectUsingEntraToolStripMenuItem_Click);
+            this.manageArmEventHubMenuItem.Click += new System.EventHandler(this.manageArmEventHubMenuItem_Click);
+            this.createIoTHubListenerMenuItem.Click += new System.EventHandler(this.createIoTHubListenerMenuItem_Click);
+            this.createEventHubListenerMenuItem.Click += new System.EventHandler(this.createEventHubListenerMenuItem_Click);
+            this.optionsToolStripMenuItem.Click += new System.EventHandler(this.optionsToolStripMenuItem_Click);
+            this.deleteEntityMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.copyNamespaceUrlMenuItem.Click += new System.EventHandler(this.copyNamespaceUrlMenuItem_Click);
+            this.copyConnectionStringMenuItem.Click += new System.EventHandler(this.copyConnectionStringMenuItem_Click);
+            this.exportEntityMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.importEntityMenuItem.Click += new System.EventHandler(this.importEntity_Click);
+            this.expandSubTreeMenuItem1.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem1.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.createQueueMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteQueuesMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.filterQueueMenuItem.Click += new System.EventHandler(this.filterEntity_Click);
+            this.exportQueuesMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.expandSubTreeMenuItem2.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem2.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.messagesToolStripMenuItem1.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
+            this.deadletterQueueMessagesToolStripMenuItem1.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
+            this.allMessagesToolStripMenuItem1.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
+            this.removeRuleMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.addRuleMenuItem2.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteRulesMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.addSubscriptionMenuItem2.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteSubscriptionsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.filterSubscriptionsMenuItem.Click += new System.EventHandler(this.filterEntity_Click);
+            this.expandSubTreeMenuItem6.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem6.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.createEventGridSubscriptionMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.removeSubscriptionMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.duplicateSubscriptionMenuItem.Click += new System.EventHandler(this.duplicateSubscriptionMenuItem_Click);
+            this.changeStatusSubscriptionMenuItem.Click += new System.EventHandler(this.changeStatusEntity_Click);
+            this.addRuleMenuItem1.Click += new System.EventHandler(this.createEntity_Click);
+            this.copySubscriptionUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.copySubscriptionDeadletterSubscriptionUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.expandSubTreeMenuItem7.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem7.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.testSubscriptionSDIMenuItem.Click += new System.EventHandler(this.testEntityInSDIMode_Click);
+            this.testSubscriptionMDIMenuItem.Click += new System.EventHandler(this.testEntityInMDIMode_Click);
+            this.subReceiveMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
+            this.subscriptionReceiveDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
+            this.subscriptionPurgeMessagesMenuItem.Click += new System.EventHandler(this.purgeMessages_Click);
+            this.subscriptionPurgeDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.purgeDeadletterQueueMessages_Click);
+            this.subscriptionPurgeAllMenuItem.Click += new System.EventHandler(this.purgeAllMenuItem_Click);
+            this.getSubscriptionMessageSessionsMenuItem.Click += new System.EventHandler(this.getMessageSessions_Click);
+            this.changeStatusTopicMenuItem.Click += new System.EventHandler(this.changeStatusEntity_Click);
+            this.deleteTopicMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.renameTopicMenuItem.Click += new System.EventHandler(this.renameEntity_Click);
+            this.exportTopicMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.addSubscriptionMenuItem1.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteTopicSubscriptionsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.copyTopicUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.expandSubTreeMenuItem5.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem5.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.testTopicSDIMenuItem.Click += new System.EventHandler(this.testEntityInSDIMode_Click);
+            this.testTopicMDIMenuItem.Click += new System.EventHandler(this.testEntityInMDIMode_Click);
+            this.topicPurgeMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
+            this.topicPurgeDeadletterQueueMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
+            this.topicPurgeAllMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
+            this.publishEventsTopicMenuItem.Click += new System.EventHandler(this.publishEvent_Click);
+            this.deleteEventGridTopicMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.receiveEventsSubscriptionMenuItem.Click += new System.EventHandler(this.receiveEvent_Click);
+            this.deleteEventGridSubscriptionMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.deleteQueueMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.renameQueueMenuItem.Click += new System.EventHandler(this.renameEntity_Click);
+            this.duplicateQueueMenuItem.Click += new System.EventHandler(this.duplicateQueueMenuItem_Click);
+            this.exportQueueMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.copyQueueUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.copyQueueDeadletterQueueUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.testQueueSDIMenuItem.Click += new System.EventHandler(this.testEntityInSDIMode_Click);
+            this.testQueueMDIMenuItem.Click += new System.EventHandler(this.testEntityInMDIMode_Click);
+            this.queueReceiveMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
+            this.queueReceiveDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
+            this.queueReceiveTransferDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.receiveMessages_Click);
+            this.queuePurgeMessagesMenuItem.Click += new System.EventHandler(this.purgeMessages_Click);
+            this.queuePurgeDeadletterQueueMessagesMenuItem.Click += new System.EventHandler(this.purgeDeadletterQueueMessages_Click);
+            this.queuePurgeAllMenuItem.Click += new System.EventHandler(this.purgeAllMenuItem_Click);
+            this.getQueueMessageSessionsMenuItem.Click += new System.EventHandler(this.getMessageSessions_Click);
+            this.createTopicMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteTopicsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.filterTopicsMenuItem.Click += new System.EventHandler(this.filterEntity_Click);
+            this.exportTopicsMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.expandSubTreeMenuItem3.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem3.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.messagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
+            this.deadletterQueueMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
+            this.allMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
+            this.createEventGridTopicMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.toolStripMenuItem15.Click += new System.EventHandler(this.createEntity_Click);
+            this.toolStripMenuItem16.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.toolStripMenuItem21.Click += new System.EventHandler(this.exportEntity_Click);
+            this.expandSubTreeMenuItem11.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem11.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.folderCreateQueueMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.folderDeleteQueuesMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.folderExportQueuesMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.expandSubTreeMenuItem9.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem9.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.messagesToolStripMenuItem2.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
+            this.deadletterMessagesToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
+            this.allToolStripMenuItem.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
+            this.folderCreateTopicMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.folderDeleteTopicsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.folderExportTopicsMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.expandSubTreeMenuItem10.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem10.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.messagesToolStripMenuItem3.Click += new System.EventHandler(this.bulkPurgeMessagesToolStripMenuItem_Click);
+            this.deadletterQueueMessagesToolStripMenuItem2.Click += new System.EventHandler(this.bulkPurgeDeadletterQueueMessagesToolStripMenuItem_Click);
+            this.allMessagesToolStripMenuItem2.Click += new System.EventHandler(this.bulkPurgeAllMessagesToolStripMenuItem_Click);
+            this.expandSubTreeMenuItem12.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseSubTreeMenuItem12.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.deleteNotificationHubMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.exportNotificationHubMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.copyUrlNotificationHubMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.getRegistrationsNotificationHubMenuItem.Click += new System.EventHandler(this.getRegistrationsNotificationHubMenuItem_Click);
+            this.createNotificationHubMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteNotificationHubsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.exportNotificationHubsMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.expandNotificationHubMenuItem.Click += new System.EventHandler(this.expandEntity_Click);
+            this.collapseNotificationHubMenuItem.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.changeStatusEventHubMenuItem.Click += new System.EventHandler(this.changeStatusEntity_Click);
+            this.deleteEventHubMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.exportEventHubMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.createConsumerGroupMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteConsumerGroupsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.copyEventHubUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.toolStripMenuItem11.Click += new System.EventHandler(this.expandEntity_Click);
+            this.toolStripMenuItem12.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.createEventHubMenuItem.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteEventHubsMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.toolStripMenuItem4.Click += new System.EventHandler(this.exportEntity_Click);
+            this.toolStripMenuItem5.Click += new System.EventHandler(this.expandEntity_Click);
+            this.toolStripMenuItem6.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.createConsumerGroupMenuItem1.Click += new System.EventHandler(this.createEntity_Click);
+            this.deleteConsumerGroupsMenuItem1.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.toolStripMenuItem10.Click += new System.EventHandler(this.expandEntity_Click);
+            this.toolStripMenuItem13.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.copyPartitionUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.toolStripMenuItem8.Click += new System.EventHandler(this.expandEntity_Click);
+            this.toolStripMenuItem9.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.deleteConsumerGroupMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.getPartitionDataMenuItem.Click += new System.EventHandler(this.getPartitionDataMenuItem_Click);
+            this.copyConsumerGroupUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.toolStripMenuItem17.Click += new System.EventHandler(this.expandEntity_Click);
+            this.toolStripMenuItem18.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.toolStripMenuItem1.Click += new System.EventHandler(this.createEntity_Click);
+            this.toolStripMenuItem2.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.toolStripMenuItem3.Click += new System.EventHandler(this.exportEntity_Click);
+            this.toolStripMenuItem7.Click += new System.EventHandler(this.expandEntity_Click);
+            this.toolStripMenuItem14.Click += new System.EventHandler(this.collapseEntity_Click);
+            this.deleteRelayMenuItem.Click += new System.EventHandler(this.deleteEntity_Click);
+            this.exportRelayMenuItem.Click += new System.EventHandler(this.exportEntity_Click);
+            this.copyRelayUrlMenuItem.Click += new System.EventHandler(this.copyEntityUrl_Click);
+            this.toolStripMenuItem27.Click += new System.EventHandler(this.testEntityInSDIMode_Click);
+            this.toolStripMenuItem28.Click += new System.EventHandler(this.testEntityInMDIMode_Click);
+            this.linkLabelNewVersionAvailable.LinkClicked += new System.Windows.Forms.LinkLabelLinkClickedEventHandler(this.linkLabelNewVersionAvailable_LinkClicked);
+            this.serviceBusTreeView.BeforeExpand += new System.Windows.Forms.TreeViewCancelEventHandler(this.serviceBusTreeView_BeforeExpand);
+            this.serviceBusTreeView.KeyDown += new System.Windows.Forms.KeyEventHandler(this.serviceBusTreeView_KeyDown);
+            this.lstLog.KeyDown += new System.Windows.Forms.KeyEventHandler(this.lstLog_KeyDown);
         }
 
         private void InitializeDashboard()
@@ -944,14 +1092,6 @@ namespace ServiceBusExplorer.Forms
         /// </summary>
         /// <param name="sender">MainForm object</param>
         /// <param name="e">System.EventArgs parameter</param>
-        private void saveLogToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            if (lstLog == null || lstLog.Items.Count <= 0)
-            {
-                return;
-            }
-            SaveLog(true);
-        }
 
         /// <summary>
         /// Handles cancel events raised by user defined controls.
@@ -1736,102 +1876,15 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
-        private void MainForm_ResizeBegin(object sender, EventArgs e)
-        {
-            this.SuspendDrawing();
-        }
 
-        private void MainForm_ResizeEnd(object sender, EventArgs e)
-        {
-            this.ResumeDrawing();
-        }
 
-        private void MainForm_SizeChanged(object sender, EventArgs e)
-        {
-            var changingUi = false;
-            try
-            {
-                changingUi = true;
-                panelMain.SuspendLayout();
-                panelMain.SuspendDrawing();
-                SetControlSize(null);
-            }
-            catch (Exception ex)
-            {
-                HandleException(ex);
-            }
-            finally
-            {
-                if (changingUi)
-                {
-                    panelMain.ResumeDrawing();
-                    panelMain.ResumeLayout();
-                }
-            }
-        }
 
-        private void mainSplitContainer_SplitterMoved(object sender, SplitterEventArgs e)
-        {
-            var changingUi = false;
-            try
-            {
-                changingUi = true;
-                panelMain.SuspendLayout();
-                panelMain.SuspendDrawing();
-                SetControlSize(null);
-            }
-            catch (Exception ex)
-            {
-                HandleException(ex);
-            }
-            finally
-            {
-                if (changingUi)
-                {
-                    panelMain.ResumeDrawing();
-                    panelMain.ResumeLayout();
-                }
-            }
-        }
 
-        private void logWindowToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            var toolStripMenuItem = sender as ToolStripMenuItem;
-            if (toolStripMenuItem != null)
-            {
-                mainSplitContainer.Panel2Collapsed = !toolStripMenuItem.Checked;
-                mainSplitContainer_SplitterMoved(this, null);
-            }
-        }
 
-        private void aboutToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            using (var form = new AboutForm())
-            {
-                form.ShowDialog();
-            }
-        }
 
-        private void displayHelpToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            CommandLineOptions.ProcessCommandLineArguments(new[] { "--help" }, out _, out _, out var helpText);
-            WriteToLog(helpText);
-        }
 
-        private void close_Click(object sender, EventArgs e)
-        {
-            Close();
-        }
 
-        private void clearLog_Click(object sender, EventArgs e)
-        {
-            lstLog.Items.Clear();
-        }
 
-        private void lstLog_Leave(object sender, EventArgs e)
-        {
-            lstLog.SelectedIndex = -1;
-        }
 
         private void serviceBusTreeView_NodeMouseClick(object sender, TreeNodeMouseClickEventArgs e)
         {
@@ -3299,18 +3352,6 @@ namespace ServiceBusExplorer.Forms
         #endregion
 
         #region Public Methods
-        public void HandleException(Exception ex)
-        {
-            if (string.IsNullOrWhiteSpace(ex?.Message))
-            {
-                return;
-            }
-            WriteToLog(string.Format(CultureInfo.CurrentCulture, ExceptionFormat, ex.Message));
-            if (!string.IsNullOrWhiteSpace(ex.InnerException?.Message))
-            {
-                WriteToLog(string.Format(CultureInfo.CurrentCulture, InnerExceptionFormat, ex.InnerException.Message));
-            }
-        }
 
         public async Task RefreshSelectedEntity()
         {
@@ -4608,53 +4649,11 @@ namespace ServiceBusExplorer.Forms
             RefreshIndividualTopic(node);
         }
 
-        private void SetControlSize(Control control)
-        {
-            var ok = false;
-            if (panelMain.Controls.Count > 0)
-            {
-                try
-                {
-                    if (control == null)
-                    {
-                        control = panelMain.Controls[0];
-                        control.SuspendDrawing();
-                        ok = true;
-                    }
-                    var width = panelMain.Width - 4;
-                    var height = panelMain.Height - 26;
-                    control.Width = width < ControlMinWidth ? ControlMinWidth : width;
-                    control.Height = height < ControlMinHeight ? ControlMinHeight : height;
-                }
-                finally
-                {
-                    if (ok)
-                    {
-                        control.ResumeDrawing();
-                    }
-                }
-            }
-        }
 
-        private void SetTitle(string prefix, string explorer)
-        {
-            this.Text = $"{prefix} - {explorer} Explorer";
-        }
 
         #endregion
 
         #region Public Static Methods
-        public static void StaticWriteToLog(string message, bool async = true)
-        {
-            if(mainSingletonMainForm != null)
-            {
-                mainSingletonMainForm.WriteToLog(message);
-            }
-            else
-            {
-                MessageBox.Show(message);
-            }
-        }
         #endregion
 
         #region Private Static Methods
@@ -6896,13 +6895,6 @@ namespace ServiceBusExplorer.Forms
             return CultureInfo.CurrentCulture.TextInfo.ToTitleCase(url.Split('/').Aggregate((left, right) => left + '_' + right));
         }
 
-        private void setDefaultLayouToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            mainSplitContainer.SplitterDistance = mainSplitterDistance;
-            splitContainer.SplitterDistance = splitterContainerDistance;
-            lstLog.Font = new Font(lstLog.Font.FontFamily, (float)logFontSize);
-            serviceBusTreeView.Font = new Font(serviceBusTreeView.Font.FontFamily, (float)treeViewFontSize);
-        }
 
         private void receiveMessages_Click(object sender, EventArgs e)
         {
@@ -7349,118 +7341,12 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
-        private void copyAllToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            try
-            {
-                var builder = new StringBuilder();
-                foreach (var item in lstLog.Items)
-                {
-                    builder.AppendLine(item.ToString());
-                }
-                if (builder.Length > 0)
-                {
-                    Clipboard.SetText(builder.ToString());
-                }
-            }
-            catch (Exception ex)
-            {
-                HandleException(ex);
-            }
-        }
 
-        private void copySelectedToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            try
-            {
-                var builder = new StringBuilder();
-                foreach (var item in lstLog.SelectedItems)
-                {
-                    builder.AppendLine(item.ToString());
-                }
-                if (builder.Length > 0)
-                {
-                    Clipboard.SetText(builder.ToString());
-                }
-            }
-            catch (Exception ex)
-            {
-                HandleException(ex);
-            }
-        }
 
-        private void clearAllToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            lstLog.Items.Clear();
-        }
 
-        private void clearSelectedToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            try
-            {
-                var builder = new StringBuilder();
-                var list = new List<object>();
-                list.AddRange(lstLog.SelectedItems.Cast<object>().ToArray());
-                foreach (var item in list)
-                {
-                    lstLog.Items.Remove(item);
-                }
-                if (builder.Length > 0)
-                {
-                    Clipboard.SetText(builder.ToString());
-                }
-            }
-            catch (Exception ex)
-            {
-                HandleException(ex);
-            }
-        }
 
-        private void saveAllToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SaveLog(true);
-        }
 
-        private void saveSelectedToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            SaveLog(false);
-        }
 
-        private void SaveLog(bool all)
-        {
-            try
-            {
-                saveFileDialog.Title = SaveAsTitle;
-                saveFileDialog.DefaultExt = SaveAsExtension;
-                saveFileDialog.Filter = SaveAsFilter;
-                saveFileDialog.FileName = string.Format(LogFileNameFormat, DateTime.Now.ToString(CultureInfo.InvariantCulture).Replace('/', '-').Replace(':', '-'));
-                if (saveFileDialog.ShowDialog() != DialogResult.OK || string.IsNullOrWhiteSpace(saveFileDialog.FileName))
-                {
-                    return;
-                }
-                using (var writer = new StreamWriter(saveFileDialog.FileName))
-                {
-                    if (all)
-                    {
-                        foreach (var t in lstLog.Items)
-                        {
-                            writer.WriteLine(t as string);
-                        }
-                    }
-                    else
-                    {
-                        foreach (var t in lstLog.SelectedItems)
-                        {
-                            writer.WriteLine(t.ToString());
-                        }
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                HandleException(ex);
-            }
-        }
 
         private async void MainForm_Shown(object sender, EventArgs e)
         {
@@ -7858,10 +7744,6 @@ namespace ServiceBusExplorer.Forms
             filterDebounceTimer.Start();
         }
 
-        private void clearFilterButton_Click(object sender, EventArgs e)
-        {
-            filterTreeViewTextBox.Clear();
-        }
 
         private void ApplyTreeViewFilter(string filterText)
         {
@@ -7892,19 +7774,6 @@ namespace ServiceBusExplorer.Forms
 
         #endregion
 
-        private void logOutFromEntraToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            // Log out from Entra ID
-            try
-            {
-                serviceBusHelper.LogOutFromEntra();
-                WriteToLog("Cleared cached Entra credentials for this app. You will need to sign in again next time you connect. "
-                    + "This does not sign you out of Entra in your browser, so a new sign-in may still pick the same account automatically.");
-            }
-            catch (Exception ex)
-            {
-                HandleException(ex);
-            }
-        }
+#endif
     }
 }

@@ -24,7 +24,11 @@ using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using ServiceBusExplorer.Utilities.Helpers;
-using Microsoft.ServiceBus;
+#if NETFRAMEWORK
+using ServiceBusClientType = Microsoft.ServiceBus.NamespaceManager;
+#else
+using ServiceBusClientType = Azure.Messaging.ServiceBus.ServiceBusClient;
+#endif
 
 namespace ServiceBusExplorer.Helpers
 {
@@ -39,7 +43,7 @@ namespace ServiceBusExplorer.Helpers
 
         public static string GetServiceBusClientVersion()
         {
-            var assembly = Assembly.GetAssembly(typeof(NamespaceManager));
+            var assembly = Assembly.GetAssembly(typeof(ServiceBusClientType));
 
             return GetFormattedFileVersion(assembly);
         }

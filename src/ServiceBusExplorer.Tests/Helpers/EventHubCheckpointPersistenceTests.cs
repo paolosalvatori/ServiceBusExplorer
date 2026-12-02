@@ -28,7 +28,7 @@ namespace ServiceBusExplorer.Tests.Helpers
         public EventHubCheckpointPersistenceTests()
         {
             Directory.CreateDirectory(directory);
-            foreach (var name in new[] { "filePath", "itemList", "canWriteCheckpoints", "pendingSanitizedWrite" })
+            foreach (var name in new[] { "filePath", "itemList", "canWriteCheckpoints", "pendingSanitizedWrite", "lastReadHash" })
                 saved[name] = Field(name).GetValue(null);
             savedMap = new Dictionary<string, EventProcessorCheckpointInfo>(Map);
             Map.Clear();
@@ -129,6 +129,37 @@ namespace ServiceBusExplorer.Tests.Helpers
             EventProcessorCheckpointHelper.SetLease("plain", "hub", "$Default", "0", new Lease { PartitionId = "0", SequenceNumber = 3, Offset = "3" });
             EventProcessorCheckpointHelper.WriteCheckpoints();
             Assert.Single(JsonConvert.DeserializeObject<List<EventProcessorCheckpointInfo>>(File.ReadAllText(FilePath)));
+        }
+
+        [Fact]
+        public void ChangedFileIsPreservedUntilReloaded()
+        {
+            File.WriteAllText(FilePath, "[]");
+            EventProcessorCheckpointHelper.ReadCheckpoints();
+            EventProcessorCheckpointHelper.SetLease("ns", "hub", "group", "0",
+                new Lease { PartitionId = "0", Offset = "12", SequenceNumber = 3 });
+
+            var concurrent = JsonConvert.SerializeObject(new[] { Item("other", ("0", 4, "16")) });
+            File.WriteAllText(FilePath, concurrent);
+            Assert.Throws<IOException>(() => EventProcessorCheckpointHelper.WriteCheckpoints());
+            Assert.Equal(concurrent, File.ReadAllText(FilePath));
+            EventProcessorCheckpointHelper.ReadCheckpoints();
+            Assert.Equal("16", EventProcessorCheckpointHelper.GetLease("other", "hub", "$Default", "0").Offset);
+        }
+
+        [Fact]
+        public void DashedNamesAndConsumerGroupsAreIndependentAfterRemoval()
+        {
+            EventProcessorCheckpointHelper.ReadCheckpoints();
+            foreach (var row in new[] { ("a-b", "c", "d"), ("a", "b-c", "d"), ("a", "b-c", "other") })
+                EventProcessorCheckpointHelper.SetLease(row.Item1, row.Item2, row.Item3, "0",
+                    new Lease { PartitionId = "0", Offset = row.Item1 + row.Item3 });
+            EventProcessorCheckpointHelper.SetLease("a", "b-c", "other", null);
+            EventProcessorCheckpointHelper.WriteCheckpoints();
+            EventProcessorCheckpointHelper.ReadCheckpoints();
+            Assert.Equal("a-bd", EventProcessorCheckpointHelper.GetLease("a-b", "c", "d", "0").Offset);
+            Assert.Equal("ad", EventProcessorCheckpointHelper.GetLease("a", "b-c", "d", "0").Offset);
+            Assert.Null(EventProcessorCheckpointHelper.GetLease("a", "b-c", "other"));
         }
 
         private static EventProcessorCheckpointInfo Item(string identity, params (string partition, long sequence, string offset)[] leases) =>

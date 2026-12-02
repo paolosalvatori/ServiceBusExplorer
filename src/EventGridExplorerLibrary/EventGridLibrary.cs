@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Collections.Concurrent;
@@ -122,10 +122,15 @@ namespace EventGridExplorerLibrary
             await eventGridControlPlaneClient.DeleteNamespaceTopicEventSubscriptionAsync(resourceGroupName, namespaceName, topicName, subscriptionName);
         }
 
+        public static CloudEvent CreatePublishEvent(string eventSource, string eventType, string eventDataJson)
+        {
+            var data = JsonSerializer.Deserialize<object>(eventDataJson);
+            return new CloudEvent(eventSource, eventType, data);
+        }
+
         public async Task PublishEventAsync(string topicName, string eventSource, string eventType, string eventDataJson)
         {
-            var eventData = JsonSerializer.Deserialize<object>(eventDataJson);
-            var cloudEvent = new CloudEvent(eventSource, eventType, eventData);
+            var cloudEvent = CreatePublishEvent(eventSource, eventType, eventDataJson);
             await WithTopicClientsAsync(topicName, topic => topic.Sender.Value.SendAsync(cloudEvent));
         }
 
