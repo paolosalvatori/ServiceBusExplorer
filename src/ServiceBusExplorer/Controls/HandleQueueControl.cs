@@ -141,6 +141,14 @@ namespace ServiceBusExplorer.Controls
         private const string SelectEntityLabelText = "Target Queue or Topic:";
         private const string KeyNameCannotBeNull = "Authorization Rule [{0}]: the KeyName cannot be null";
         private const string DoubleClickMessage = "Double-click a row to repair and resubmit the corresponding message.";
+        private const string FilterExpressionTitle = "Define Filter Expression";
+        private const string FilterExpressionLabel = "Filter Expression";
+        private const string FilterExpressionNotValidMessage = "The filter expression [{0}] is not valid: {1}";
+
+        private const string FilterExpressionAppliedMessage =
+            "The filter expression [{0}] from {1} to {2} has been successfully applied. [{3}] messages retrieved.";
+
+        private const string FilterExpressionRemovedMessage = "The filter expression has been removed.";
 
         private const string NoMessageReceivedFromTheQueue =
             "The timeout  of [{0}] seconds has expired and no message was retrieved from the queue [{1}].";
@@ -236,8 +244,14 @@ namespace ServiceBusExplorer.Controls
         private int currentDeadletterMessageRowIndex = default!;
         private int currentTransferDeadletterMessageRowIndex = default!;
         private bool sorting = default!;
-        private readonly MessageListFilter messagesFilter;
-        private readonly MessageListFilter deadletterFilter;
+        private string messagesFilterExpression = default!;
+        private string deadletterFilterExpression = default!;
+        private DateTime? messagesFilterFromDate = default!;
+        private DateTime? messagesFilterToDate = default!;
+        private DateTime? deadletterFilterFromDate = default!;
+        private DateTime? deadletterFilterToDate = default!;
+        private SortableBindingList<BrokeredMessage> messageBindingList = default!;
+        private SortableBindingList<BrokeredMessage> deadletterBindingList = default!;
         private SortableBindingList<BrokeredMessage> transferDeadletterBindingList = default!;
         private SortableBindingList<SessionInfo> sessionBindingList = default!;
         private bool buttonsMoved;
@@ -297,24 +311,6 @@ namespace ServiceBusExplorer.Controls
             this.duplicateQueue = duplicateQueue;
 
             InitializeComponent();
-
-            string Decode(BrokeredMessage message, bool ascii) => serviceBusHelper.GetMessageText(message, ascii, out _);
-            messagesFilter = new MessageListFilter(pictFindMessagesByDate, messagesBindingSource, messagesDataGridView,
-                false, Decode, writeToLog, () =>
-                {
-                    brokeredMessage = default!;
-                    txtMessageText.Clear();
-                    messageCustomPropertyGrid.SelectedObject = null;
-                    messagePropertyGrid.SelectedObject = null;
-                });
-            deadletterFilter = new MessageListFilter(pictFindDeadletterByDate, deadletterBindingSource, deadletterDataGridView,
-                true, Decode, writeToLog, () =>
-                {
-                    deadletterMessage = default!;
-                    txtDeadletterText.Clear();
-                    deadletterCustomPropertyGrid.SelectedObject = null;
-                    deadletterPropertyGrid.SelectedObject = null;
-                });
 
             btnCopyMessageBody = AddCopyBodyButton(grouperMessageText, txtMessageText);
             btnCopyDeadletterBody = AddCopyBodyButton(grouperDeadletterText, txtDeadletterText);
@@ -400,10 +396,10 @@ namespace ServiceBusExplorer.Controls
             }
 
             using var waitCursorScope = new WaitCursorScope();
+            writeToLog($"Purge started for [{queueDescription.Path}] queue: [{purgeStrategy}].");
             QueueServiceBusPurger purger = new QueueServiceBusPurger(this.serviceBusHelper.GetServiceBusHelper2());
-            purger.PurgeFailed += (o, e) => this.HandleException(e.Exception);
-            purger.PurgeCompleted += (o, e) => writeToLog($"[{e.TotalMessagesPurged}] messages have been purged from the{(e.IsDeadLetterQueue ? " dead-letter queue of the" : "")} [{e.EntityPath}] queue in [{e.ElapsedMilliseconds / 1000}] seconds.");
-            await purger.Purge(purgeStrategy, await this.serviceBusHelper.GetQueueProperties(queueDescription));
+            var result = await purger.Purge(purgeStrategy, await this.serviceBusHelper.GetQueueProperties(queueDescription));
+            PurgeResultLog.Write(result, message => writeToLog(message), "queue");
 
             await MainForm.SingletonMainForm.RefreshSelectedEntity();
         }
@@ -1321,7 +1317,14 @@ namespace ServiceBusExplorer.Controls
                     writeToLog(string.Format(peek ? MessagesPeekedFromTheQueue : MessagesReceivedFromTheQueue,
                         brokeredMessages.Count, queueDescription.Path));
                 }
-                _ = messagesFilter.SetMessages(brokeredMessages);
+                messageBindingList = new SortableBindingList<BrokeredMessage>(brokeredMessages)
+                {
+                    AllowEdit = false,
+                    AllowNew = false,
+                    AllowRemove = false
+                };
+                messagesBindingSource.DataSource = messageBindingList;
+                messagesDataGridView.DataSource = messagesBindingSource;
 
                 messagesSplitContainer.SplitterDistance = messagesSplitContainer.Width -
                                                           GrouperMessagePropertiesWith -
@@ -1389,7 +1392,14 @@ namespace ServiceBusExplorer.Controls
                         messageInspector, failure => writeToLog(failure.Message));
                 writeToLog(string.Format(peek ? MessagesPeekedFromTheQueue : MessagesReceivedFromTheQueue,
                     brokeredMessages.Count, queueDescription.Path));
-                _ = messagesFilter.SetMessages(brokeredMessages);
+                messageBindingList = new SortableBindingList<BrokeredMessage>(brokeredMessages)
+                {
+                    AllowEdit = false,
+                    AllowNew = false,
+                    AllowRemove = false
+                };
+                messagesBindingSource.DataSource = messageBindingList;
+                messagesDataGridView.DataSource = messagesBindingSource;
                 messagesSplitContainer.SplitterDistance = messagesSplitContainer.Width -
                                                           GrouperMessagePropertiesWith -
                                                           messagesSplitContainer.SplitterWidth;
@@ -1443,7 +1453,15 @@ namespace ServiceBusExplorer.Controls
                 writeToLog(string.Format(peek ? MessagesPeekedFromTheDeadletterQueue : MessagesReceivedFromTheDeadletterQueue,
                         brokeredMessages.Count, queueDescription.Path));
 
-                _ = deadletterFilter.SetMessages(brokeredMessages);
+                deadletterBindingList = new SortableBindingList<BrokeredMessage>(brokeredMessages)
+                {
+                    AllowEdit = false,
+                    AllowNew = false,
+                    AllowRemove = true
+                };
+
+                deadletterBindingSource.DataSource = deadletterBindingList;
+                deadletterDataGridView.DataSource = deadletterBindingSource;
 
                 deadletterSplitContainer.SplitterDistance = deadletterSplitContainer.Width -
                                                             GrouperMessagePropertiesWith -
@@ -2998,7 +3016,7 @@ namespace ServiceBusExplorer.Controls
                         TransferDLQ : dataGridView == transferDeadletterDataGridView);
                 }
 
-                RemoveDeadletterRows(dataGridView, result.DeletedSequenceNumbers);
+                DataGridViewHelper.RemoveDataGridRowsUsingSequenceNumbers(dataGridView, result.DeletedSequenceNumbers);
 
                 if (messagesDeleteCount > result.DeletedSequenceNumbers.Count)
                 {
@@ -3069,7 +3087,7 @@ namespace ServiceBusExplorer.Controls
                     form.ShowDialog();
                     if (form.RemovedSequenceNumbers != null && form.RemovedSequenceNumbers.Any())
                     {
-                        RemoveDeadletterRows(dataGridView, form.RemovedSequenceNumbers);
+                        DataGridViewHelper.RemoveDataGridRowsUsingSequenceNumbers(dataGridView, form.RemovedSequenceNumbers);
                     }
                 }
             }
@@ -3084,13 +3102,283 @@ namespace ServiceBusExplorer.Controls
             await MainForm.SingletonMainForm.RefreshTopics();
         }
 
-        private void pictFindMessages_Click(object sender, EventArgs e) => messagesFilter.EditCriteria();
+        private void pictFindMessages_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                messagesDataGridView.SuspendDrawing();
+                messagesDataGridView.SuspendLayout();
+                if (messageBindingList == null)
+                {
+                    return;
+                }
+                using var form = new TextForm(FilterExpressionTitle, FilterExpressionLabel, messagesFilterExpression);
+                form.Size = new Size(600, 200);
+                if (form.ShowDialog() != DialogResult.OK)
+                {
+                    return;
+                }
+                messagesFilterExpression = form.Content;
+                FilterMessages();
+            }
+            catch (Exception ex)
+            {
+                HandleException(ex);
+            }
+            finally
+            {
+                messagesDataGridView.ResumeLayout();
+                messagesDataGridView.ResumeDrawing();
+            }
+        }
 
-        private void pictFindMessagesByDate_Click(object sender, EventArgs e) => messagesFilter.EditDates();
+        private void pictFindMessagesByDate_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                messagesDataGridView.SuspendDrawing();
+                messagesDataGridView.SuspendLayout();
+                if (messageBindingList == null)
+                {
+                    return;
+                }
 
-        private void pictFindDeadletterByDate_Click(object sender, EventArgs e) => deadletterFilter.EditDates();
+                using var form = new DateTimeRangeForm(messagesFilterFromDate, messagesFilterToDate);
+                if (form.ShowDialog() != DialogResult.OK)
+                {
+                    return;
+                }
 
-        private void pictFindDeadletter_Click(object sender, EventArgs e) => deadletterFilter.EditCriteria();
+                messagesFilterFromDate = form.DateTimeFrom;
+                messagesFilterToDate = form.DateTimeTo;
+                FilterMessages();
+            }
+            catch (Exception ex)
+            {
+                HandleException(ex);
+            }
+            finally
+            {
+                messagesDataGridView.ResumeLayout();
+                messagesDataGridView.ResumeDrawing();
+            }
+        }
+
+        private static bool IsWithinDateTimeRange(BrokeredMessage message, DateTime? fromDateTime, DateTime? toDateTime)
+        {
+            if (message.EnqueuedTimeUtc < (fromDateTime ?? DateTime.MinValue))
+            {
+                return false;
+            }
+            if (message.EnqueuedTimeUtc > (toDateTime ?? DateTime.MaxValue))
+            {
+                return false;
+            }
+            return true;
+        }
+
+        private void FilterMessages()
+        {
+            var bindingList = new SortableBindingList<BrokeredMessage>();
+            try
+            {
+                if (messagesFilterFromDate == null && messagesFilterToDate == null && string.IsNullOrWhiteSpace(messagesFilterExpression))
+                {
+                    bindingList = messageBindingList;
+                    messagesBindingSource.DataSource = messageBindingList;
+                    messagesDataGridView.DataSource = messagesBindingSource;
+                    writeToLog(FilterExpressionRemovedMessage);
+                }
+                else
+                {
+                    var filteredList = messageBindingList.ToList();
+                    if (!string.IsNullOrWhiteSpace(messagesFilterExpression))
+                    {
+                        Filter filter;
+                        try
+                        {
+                            var sqlFilter = new SqlFilter(messagesFilterExpression);
+                            sqlFilter.Validate();
+                            filter = sqlFilter.Preprocess();
+                        }
+                        catch (Exception ex)
+                        {
+                            writeToLog(string.Format(FilterExpressionNotValidMessage, messagesFilterExpression,
+                                ex.Message));
+                            return;
+                        }
+
+                        filteredList = filteredList.Where(filter.Match).ToList();
+                    }
+
+                    if (messagesFilterFromDate != null || messagesFilterToDate != null)
+                    {
+                        filteredList = filteredList.Where(msg => IsWithinDateTimeRange(msg, messagesFilterFromDate, messagesFilterToDate)).ToList();
+                    }
+
+                    bindingList = new SortableBindingList<BrokeredMessage>(filteredList)
+                    {
+                        AllowEdit = false,
+                        AllowNew = false,
+                        AllowRemove = false
+                    };
+                    messagesBindingSource.DataSource = bindingList;
+                    messagesDataGridView.DataSource = messagesBindingSource;
+                    writeToLog(string.Format(FilterExpressionAppliedMessage, messagesFilterExpression, messagesFilterFromDate ?? DateTime.MinValue, messagesFilterToDate ?? DateTime.MaxValue, bindingList.Count));
+                }
+            }
+            finally
+            {
+                if (!bindingList.Any())
+                {
+                    txtMessageText.Text = string.Empty;
+                    messageCustomPropertyGrid.SelectedObject = null;
+                    messagePropertyGrid.SelectedObject = null;
+                }
+                else
+                {
+                    if (messagesDataGridView.Rows.Count > 0)
+                    {
+                        brokeredMessage = default!;
+                        messagesDataGridView_RowEnter(this, new DataGridViewCellEventArgs(0, 0));
+                    }
+                }
+            }
+        }
+
+        private void FilterDeadletters()
+        {
+            var bindingList = new SortableBindingList<BrokeredMessage>();
+            try
+            {
+                if (deadletterFilterFromDate == null && deadletterFilterToDate == null && string.IsNullOrWhiteSpace(deadletterFilterExpression))
+                {
+                    bindingList = deadletterBindingList;
+                    deadletterBindingSource.DataSource = deadletterBindingList;
+                    deadletterDataGridView.DataSource = deadletterBindingSource;
+                    writeToLog(FilterExpressionRemovedMessage);
+                }
+                else
+                {
+                    var filteredList = deadletterBindingList.ToList();
+                    if (!string.IsNullOrWhiteSpace(deadletterFilterExpression))
+                    {
+                        Filter filter;
+                        try
+                        {
+                            var sqlFilter = new SqlFilter(deadletterFilterExpression);
+                            sqlFilter.Validate();
+                            filter = sqlFilter.Preprocess();
+                        }
+                        catch (Exception ex)
+                        {
+                            writeToLog(string.Format(FilterExpressionNotValidMessage, deadletterFilterExpression,
+                                ex.Message));
+                            return;
+                        }
+
+                        filteredList = filteredList.Where(filter.Match).ToList();
+                    }
+
+                    if (deadletterFilterFromDate != null || deadletterFilterToDate != null)
+                    {
+                        filteredList = filteredList.Where(msg => IsWithinDateTimeRange(msg, deadletterFilterFromDate, deadletterFilterToDate)).ToList();
+                    }
+
+                    bindingList = new SortableBindingList<BrokeredMessage>(filteredList)
+                    {
+                        AllowEdit = false,
+                        AllowNew = false,
+                        AllowRemove = false
+                    };
+                    deadletterBindingSource.DataSource = bindingList;
+                    deadletterDataGridView.DataSource = deadletterBindingSource;
+                    writeToLog(string.Format(FilterExpressionAppliedMessage, deadletterFilterExpression, deadletterFilterFromDate ?? DateTime.MinValue, deadletterFilterToDate ?? DateTime.MaxValue, bindingList.Count));
+                }
+            }
+            finally
+            {
+                if (!bindingList.Any())
+                {
+                    txtDeadletterText.Text = string.Empty;
+                    deadletterCustomPropertyGrid.SelectedObject = null;
+                    deadletterPropertyGrid.SelectedObject = null;
+                }
+                else
+                {
+                    if (deadletterDataGridView.Rows.Count > 0)
+                    {
+                        deadletterMessage = default!;
+                        deadletterDataGridView_RowEnter(this, new DataGridViewCellEventArgs(0, 0));
+                    }
+                }
+            }
+        }
+
+        private void pictFindDeadletterByDate_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                deadletterDataGridView.SuspendDrawing();
+                deadletterDataGridView.SuspendLayout();
+                if (deadletterBindingList == null)
+                {
+                    return;
+                }
+                using (var form = new DateTimeRangeForm(deadletterFilterFromDate, deadletterFilterToDate))
+                {
+                    if (form.ShowDialog() != DialogResult.OK)
+                    {
+                        return;
+                    }
+                    deadletterFilterFromDate = form.DateTimeFrom;
+                    deadletterFilterToDate = form.DateTimeTo;
+                    FilterDeadletters();
+                }
+            }
+            catch (Exception ex)
+            {
+                HandleException(ex);
+            }
+            finally
+            {
+                deadletterDataGridView.ResumeLayout();
+                deadletterDataGridView.ResumeDrawing();
+            }
+        }
+
+        private void pictFindDeadletter_Click(object sender, EventArgs e)
+        {
+            try
+            {
+                deadletterDataGridView.SuspendDrawing();
+                deadletterDataGridView.SuspendLayout();
+                if (deadletterBindingList == null)
+                {
+                    return;
+                }
+                using (var form = new TextForm(FilterExpressionTitle, FilterExpressionLabel, deadletterFilterExpression)
+                      )
+                {
+                    form.Size = new Size(600, 200);
+                    if (form.ShowDialog() != DialogResult.OK)
+                    {
+                        return;
+                    }
+                    deadletterFilterExpression = form.Content;
+                    FilterDeadletters();
+                }
+            }
+            catch (Exception ex)
+            {
+                HandleException(ex);
+            }
+            finally
+            {
+                deadletterDataGridView.ResumeLayout();
+                deadletterDataGridView.ResumeDrawing();
+            }
+        }
 
         private void pictureBox_MouseEnter(object sender, EventArgs e)
         {
@@ -3177,8 +3465,6 @@ namespace ServiceBusExplorer.Controls
                 if (disposing)
                 {
                     sessionDiscovery?.Cancel();
-                    messagesFilter?.Dispose();
-                    deadletterFilter?.Dispose();
                     components?.Dispose();
                 }
 
@@ -3649,12 +3935,6 @@ namespace ServiceBusExplorer.Controls
             deadletterContextMenuStrip.Show(Cursor.Position);
         }
 
-        private void RemoveDeadletterRows(DataGridView grid, IEnumerable<long> sequenceNumbers)
-        {
-            if (grid == deadletterDataGridView) deadletterFilter.RemoveMessages(sequenceNumbers);
-            else DataGridViewHelper.RemoveDataGridRowsUsingSequenceNumbers(grid, sequenceNumbers);
-        }
-
         void RepairAndResubmitSharedDeadletterMessage(DataGridViewCellEventArgs e)
         {
             if (e.RowIndex < 0)
@@ -3686,7 +3966,7 @@ namespace ServiceBusExplorer.Controls
                 using var waitCursorScope = new WaitCursorScope();
                 if (messageForm.RemovedSequenceNumbers != null && messageForm.RemovedSequenceNumbers.Any())
                 {
-                    RemoveDeadletterRows(activeGridView, messageForm.RemovedSequenceNumbers);
+                    DataGridViewHelper.RemoveDataGridRowsUsingSequenceNumbers(activeGridView, messageForm.RemovedSequenceNumbers);
                 }
             }
         }

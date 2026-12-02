@@ -1,4 +1,4 @@
-﻿using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
+using QueueDescription = ServiceBusExplorer.Helpers.QueueInfo;
 using TopicDescription = ServiceBusExplorer.Helpers.TopicInfo;
 using SubscriptionDescription = ServiceBusExplorer.Helpers.SubscriptionInfo;
 using Microsoft.ServiceBus.Messaging;
@@ -8,7 +8,9 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
+using System.Threading;
 using System.Threading.Tasks;
+using ServiceBusExplorer.UIHelpers;
 using ServiceBusExplorer.UIHelpers.Theming;
 
 namespace ServiceBusExplorer.Controls
@@ -21,7 +23,7 @@ namespace ServiceBusExplorer.Controls
         private ComboBox intervalComboBox;
         private Label statusLabel;
         private Panel toolbarPanel;
-        private Timer autoRefreshTimer;
+        private System.Windows.Forms.Timer autoRefreshTimer;
         private ContextMenuStrip contextMenu;
         private Label hintLabel;
         private Panel warningPanel;
@@ -30,9 +32,9 @@ namespace ServiceBusExplorer.Controls
         private Func<IEnumerable<TopicDescription>> getTopics;
         private Func<string, IEnumerable<SubscriptionDescription>> getSubscriptions;
         private Action<string> writeToLog;
-        // Initialized and published on the UI thread. Each worker captures only its connection's loaders.
-        private System.Threading.CancellationTokenSource connectionLifetime = new System.Threading.CancellationTokenSource();
-        private bool isLoading;
+        private int dataVersion;
+        private Task currentLoad;
+        private CancellationTokenSource loadCancellation;
         private List<DashboardRow> allRows = new List<DashboardRow>();
         private CheckBox syncWithTreeViewCheckBox;
 
@@ -59,20 +61,30 @@ namespace ServiceBusExplorer.Controls
             Func<string, IEnumerable<SubscriptionDescription>> getSubscriptionsFunc,
             Action<string> log)
         {
-            connectionLifetime.Cancel();
-            connectionLifetime.Dispose();
-            connectionLifetime = new System.Threading.CancellationTokenSource();
-            isLoading = false;
-            allRows.Clear();
-            dataGridView.Rows.Clear();
-            bool available = getQueuesFunc != null || getTopicsFunc != null;
-            refreshButton.Enabled = autoRefreshCheckBox.Enabled = available;
-            UpdateAutoRefresh();
-            statusLabel.Text = available ? string.Empty : "No queues or topics selected";
+            InvalidateData();
             getQueues = getQueuesFunc;
             getTopics = getTopicsFunc;
             getSubscriptions = getSubscriptionsFunc;
             writeToLog = log;
+            if (autoRefreshCheckBox.Checked) autoRefreshTimer.Start();
+        }
+
+        public void InvalidateData()
+        {
+            ++dataVersion;
+            loadCancellation?.Cancel();
+            loadCancellation?.Dispose();
+            loadCancellation = null;
+            currentLoad = null;
+            getQueues = null;
+            getTopics = null;
+            getSubscriptions = null;
+            writeToLog = null;
+            autoRefreshTimer.Stop();
+            allRows.Clear();
+            dataGridView.Rows.Clear();
+            refreshButton.Enabled = true;
+            statusLabel.Text = "";
         }
 
         private void InitializeControls()
@@ -235,7 +247,7 @@ namespace ServiceBusExplorer.Controls
             Controls.Add(toolbarPanel);
 
             // Timer
-            autoRefreshTimer = new Timer { Enabled = false };
+            autoRefreshTimer = new System.Windows.Forms.Timer { Enabled = false };
             autoRefreshTimer.Tick += async (s, e) => await RequestRefreshAsync();
 
             ResumeLayout(false);
@@ -266,16 +278,18 @@ namespace ServiceBusExplorer.Controls
 
         private void AutoRefreshCheckBox_CheckedChanged(object sender, EventArgs e)
         {
-            UpdateAutoRefresh();
-        }
-
-        private void UpdateAutoRefresh()
-        {
-            var enabled = autoRefreshCheckBox.Enabled && autoRefreshCheckBox.Checked;
-            intervalComboBox.Enabled = enabled;
-            warningPanel.Visible = enabled;
-            autoRefreshTimer.Interval = GetIntervalMs();
-            autoRefreshTimer.Enabled = enabled;
+            intervalComboBox.Enabled = autoRefreshCheckBox.Checked;
+            autoRefreshTimer.Enabled = autoRefreshCheckBox.Checked && getQueues != null;
+            warningPanel.Visible = autoRefreshCheckBox.Checked;
+            if (autoRefreshCheckBox.Checked && getQueues != null)
+            {
+                autoRefreshTimer.Interval = GetIntervalMs();
+                autoRefreshTimer.Start();
+            }
+            else
+            {
+                autoRefreshTimer.Stop();
+            }
         }
 
         private void IntervalComboBox_SelectedIndexChanged(object sender, EventArgs e)
@@ -300,7 +314,6 @@ namespace ServiceBusExplorer.Controls
 
         private async System.Threading.Tasks.Task RequestRefreshAsync()
         {
-            if (getQueues == null && getTopics == null) return;
             if (OnRefreshRequested != null)
             {
                 await OnRefreshRequested();
@@ -311,28 +324,38 @@ namespace ServiceBusExplorer.Controls
             }
         }
 
-        public async System.Threading.Tasks.Task LoadDataAsync()
+        public Task LoadDataAsync()
         {
-            if (isLoading || (getQueues == null && getTopics == null)) return;
-            var token = connectionLifetime.Token;
-            var loadQueues = getQueues;
-            var loadTopics = getTopics;
-            var loadSubscriptions = getSubscriptions;
-            isLoading = true;
+            if (IsDisposed || Disposing || getQueues == null || getTopics == null || getSubscriptions == null)
+                return Task.CompletedTask;
+            if (currentLoad != null && !currentLoad.IsCompleted) return currentLoad;
+            loadCancellation?.Dispose();
+            loadCancellation = new CancellationTokenSource();
+            currentLoad = LoadDataCoreAsync(dataVersion, getQueues, getTopics, getSubscriptions,
+                writeToLog, loadCancellation.Token);
+            return currentLoad;
+        }
+
+        private async Task LoadDataCoreAsync(int version,
+            Func<IEnumerable<QueueDescription>> queuesSource,
+            Func<IEnumerable<TopicDescription>> topicsSource,
+            Func<string, IEnumerable<SubscriptionDescription>> subscriptionsSource,
+            Action<string> log, CancellationToken cancellation)
+        {
             refreshButton.Enabled = false;
             statusLabel.Text = "Loading...";
 
             try
             {
                 var errors = new List<string>();
-                var rows = await Task.Run(() =>
+                var rows = await CancelableUiLoad.AwaitAsync(Task.Run(() =>
                 {
                     var result = new List<DashboardRow>();
 
                     try
                     {
-                        token.ThrowIfCancellationRequested();
-                        var queues = loadQueues?.Invoke();
+                        cancellation.ThrowIfCancellationRequested();
+                        var queues = queuesSource();
                         if (queues != null)
                         {
                             foreach (var q in queues)
@@ -349,23 +372,23 @@ namespace ServiceBusExplorer.Controls
                             }
                         }
                     }
-                    catch (Exception ex) when (!token.IsCancellationRequested)
+                    catch (Exception ex) when (!(ex is OperationCanceledException && cancellation.IsCancellationRequested))
                     {
                         errors.Add($"Dashboard: Error loading queues: {ex.Message}");
                     }
 
                     try
                     {
-                        token.ThrowIfCancellationRequested();
-                        var topics = loadTopics?.Invoke();
+                        cancellation.ThrowIfCancellationRequested();
+                        var topics = topicsSource();
                         if (topics != null)
                         {
                             foreach (var t in topics)
                             {
                                 try
                                 {
-                                    token.ThrowIfCancellationRequested();
-                                    var subscriptions = loadSubscriptions(t.Path);
+                                    cancellation.ThrowIfCancellationRequested();
+                                    var subscriptions = subscriptionsSource(t.Path);
                                     if (subscriptions != null)
                                     {
                                         foreach (var s in subscriptions)
@@ -382,51 +405,49 @@ namespace ServiceBusExplorer.Controls
                                         }
                                     }
                                 }
-                                catch (Exception ex) when (!token.IsCancellationRequested)
+                                catch (Exception ex) when (!(ex is OperationCanceledException && cancellation.IsCancellationRequested))
                                 {
                                     errors.Add($"Dashboard: Error loading subscriptions for {t.Path}: {ex.Message}");
                                 }
                             }
                         }
                     }
-                    catch (Exception ex) when (!token.IsCancellationRequested)
+                    catch (Exception ex) when (!(ex is OperationCanceledException && cancellation.IsCancellationRequested))
                     {
                         errors.Add($"Dashboard: Error loading topics: {ex.Message}");
                     }
 
                     return result;
-                });
-
-                if (token.IsCancellationRequested) return;
+                }), cancellation);
+                if (!IsCurrentLoad(version)) return;
 
                 // Log errors on UI thread (after await resumes on UI context)
                 foreach (var error in errors)
                 {
-                    writeToLog?.Invoke(error);
+                    log?.Invoke(error);
                 }
 
                 allRows = rows;
                 PopulateGrid(rows);
                 statusLabel.Text = $"Last refresh: {DateTime.Now:HH:mm:ss} — {rows.Count} items";
             }
-            catch (Exception) when (token.IsCancellationRequested)
+            catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
             {
-                // A connection switch superseded this refresh.
+                // The connection changed or this control is closing.
             }
             catch (Exception ex)
             {
+                if (!IsCurrentLoad(version)) return;
                 statusLabel.Text = $"Error: {ex.Message}";
-                writeToLog?.Invoke($"Dashboard: {ex.Message}");
+                log?.Invoke($"Dashboard: {ex.Message}");
             }
             finally
             {
-                if (!token.IsCancellationRequested)
-                {
-                    refreshButton.Enabled = true;
-                    isLoading = false;
-                }
+                if (IsCurrentLoad(version)) refreshButton.Enabled = true;
             }
         }
+
+        private bool IsCurrentLoad(int version) => version == dataVersion && !IsDisposed && !Disposing;
 
         public void ApplyFilter(string filterText)
         {
@@ -606,10 +627,12 @@ namespace ServiceBusExplorer.Controls
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && !IsDisposed)
+            if (disposing)
             {
-                connectionLifetime.Cancel();
-                connectionLifetime.Dispose();
+                ++dataVersion;
+                loadCancellation?.Cancel();
+                loadCancellation?.Dispose();
+                loadCancellation = null;
                 autoRefreshTimer?.Stop();
                 autoRefreshTimer?.Dispose();
                 contextMenu?.Dispose();
