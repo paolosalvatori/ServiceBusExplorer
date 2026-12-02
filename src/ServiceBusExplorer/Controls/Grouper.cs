@@ -85,22 +85,27 @@ namespace ServiceBusExplorer.Controls
 
 		/// <summary>This feature will paint the group title background to the specified color if PaintGroupBox is set to true.</summary>
 		[Category("Appearance"), Description("This feature will paint the group title background to the specified color if PaintGroupBox is set to true.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public Color CustomGroupBoxColor{get{return V_CustomGroupBoxColor;} set{V_CustomGroupBoxColor=value; this.Refresh();}}
 
 		/// <summary>This feature will paint the group title background to the CustomGroupBoxColor.</summary>
 		[Category("Appearance"), Description("This feature will paint the group title background to the CustomGroupBoxColor.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public bool PaintGroupBox{get{return V_PaintGroupBox;} set{V_PaintGroupBox=value; this.Refresh();}}
 
 		/// <summary>This feature can add a 16 x 16 image to the group title bar.</summary>
 		[Category("Appearance"), Description("This feature can add a 16 x 16 image to the group title bar.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public Image GroupImage{get{return V_GroupImage;} set{V_GroupImage=value; this.Refresh();}}
 
 		/// <summary>This feature will change the control's shadow color.</summary>
 		[Category("Appearance"), Description("This feature will change the control's shadow color.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public Color ShadowColor{get{return V_ShadowColor;} set{V_ShadowColor=value; this.Refresh();}}
 
 		/// <summary>This feature will change the size of the shadow border.</summary>
 		[Category("Appearance"), Description("This feature will change the size of the shadow border.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public int ShadowThickness
 		{
 			get{return V_ShadowThickness;} 
@@ -123,18 +128,22 @@ namespace ServiceBusExplorer.Controls
 		
 		/// <summary>This feature will change the group control color. This color can also be used in combination with BackgroundGradientColor for a gradient paint.</summary>
 		[Category("Appearance"), Description("This feature will change the group control color. This color can also be used in combination with BackgroundGradientColor for a gradient paint.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public Color BackgroundColor{get{return V_BackgroundColor;} set{V_BackgroundColor=value; this.Refresh();}}
 
 		/// <summary>This feature can be used in combination with BackgroundColor to create a gradient background.</summary>
 		[Category("Appearance"), Description("This feature can be used in combination with BackgroundColor to create a gradient background.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public Color BackgroundGradientColor{get{return V_BackgroundGradientColor;} set{V_BackgroundGradientColor=value; this.Refresh();}}
 		
 		/// <summary>This feature turns on background gradient painting.</summary>
 		[Category("Appearance"), Description("This feature turns on background gradient painting.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public GroupBoxGradientMode BackgroundGradientMode{get{return V_BackgroundGradientMode;} set{V_BackgroundGradientMode=value; this.Refresh();}}
 
 		/// <summary>This feature will round the corners of the control.</summary>
 		[Category("Appearance"), Description("This feature will round the corners of the control.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public int RoundCorners
 		{
 			get{return V_RoundCorners;} 
@@ -156,14 +165,17 @@ namespace ServiceBusExplorer.Controls
 
 		/// <summary>This feature will add a group title to the control.</summary>
 		[Category("Appearance"), Description("This feature will add a group title to the control.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public string GroupTitle{get{return V_GroupTitle;} set{V_GroupTitle=value; this.Refresh();}}
 
 		/// <summary>This feature will allow you to change the color of the control's border.</summary>
 		[Category("Appearance"), Description("This feature will allow you to change the color of the control's border.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public Color BorderColor{get{return V_BorderColor;} set{V_BorderColor=value; this.Refresh();}}
 
 		/// <summary>This feature will allow you to set the control's border size.</summary>
 		[Category("Appearance"), Description("This feature will allow you to set the control's border size.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public float BorderThickness
 		{
 			get{return V_BorderThickness;} 
@@ -184,6 +196,7 @@ namespace ServiceBusExplorer.Controls
 
 		/// <summary>This feature will allow you to turn on control shadowing.</summary>
 		[Category("Appearance"), Description("This feature will allow you to turn on control shadowing.")]
+		[System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
 		public bool ShadowControl{get{return V_ShadowControl;} set{V_ShadowControl=value; this.Refresh();}}
 
 		#endregion

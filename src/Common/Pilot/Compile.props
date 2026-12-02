@@ -1,0 +1,15 @@
+<Project>
+  <ItemGroup>
+    <!-- Build the desktop scope explicitly. Legacy WCF clients and add-ins belong to Common.csproj. -->
+    <Compile Remove="@(Compile)" />
+    <Compile Include="Pilot\*.cs" />
+    <Compile Include="Helpers\DesktopPackage.cs;Helpers\NamespaceSelection.cs" />
+    <Compile Include="Helpers\WcfReplayEnvelope.cs" />
+    <Compile Include="Helpers\SessionBrowser.cs;Helpers\SessionInfo.cs;Helpers\EntraCredentialFactory.cs" />
+    <Compile Include="Helpers\EventHubCheckpointIdentity.cs;Helpers\EventHubCheckpointBatch.cs;Helpers\EventProcessorCheckpointHelper.cs;Helpers\EventProcessorCheckpointInfo.cs" />
+    <Compile Include="Entities\*.cs" />
+    <Compile Include="Helpers\EntityScopedSasPolicy.cs;Helpers\BodyType.cs;Helpers\ConfigurationHelper.cs;Helpers\ConfigurationParameters.cs;Helpers\Constants.cs;Helpers\MainSettings.cs;Helpers\TwoFilesConfiguration.cs;Helpers\VersionProvider.cs" />
+    <Compile Include="Helpers\AttributeList.cs;Helpers\ClassResourceAttribute.cs;Helpers\CustomTypeDescriptionProvider.cs;Helpers\EnumResourceAttribute.cs;Helpers\IdAttribute.cs;Helpers\IResourceAttribute.cs;Helpers\PropertyResourceAttribute.cs;Helpers\PropertyStateFlagsAttribute.cs" />
+    <Compile Include="Helpers\BrokeredMessageTemplate.cs;Helpers\MessageAndPropertiesHelper.cs;Helpers\MessagePropertyInfo.cs;Helpers\MessageSerializationHelper.cs;Helpers\PropertyComparer.cs;Helpers\SortableBindingList.cs" />
+  </ItemGroup>
+</Project>

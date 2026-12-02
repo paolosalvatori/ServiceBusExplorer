@@ -1,0 +1,6 @@
+<Project>
+  <ItemGroup>
+    <Compile Include="Forms\PublishEventForm.cs;Forms\PublishEventForm.Designer.cs" />
+    <EmbeddedResource Include="Forms\PublishEventForm.resx" />
+  </ItemGroup>
+</Project>

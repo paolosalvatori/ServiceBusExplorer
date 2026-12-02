@@ -1,6 +1,10 @@
 using System;
 using System.Threading.Tasks;
+#if NETFRAMEWORK
 using Microsoft.ServiceBus.Messaging;
+#else
+using Lease = ServiceBusExplorer.Helpers.PartitionCheckpoint;
+#endif
 
 namespace ServiceBusExplorer.Helpers
 {

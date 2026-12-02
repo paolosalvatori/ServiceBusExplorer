@@ -18,7 +18,12 @@ namespace ServiceBusExplorer.Tests
             var assemblyNames = Directory.GetFiles(".", "ServiceBus*.*")
                     .Where(x=>x.EndsWith(".dll") || x.EndsWith(".exe"));
 
-            var projectFiles = Directory.GetFiles("../../../../", $"*{CSharpProjectExtension}", SearchOption.AllDirectories);
+            var solutionDirectory = Environment.GetEnvironmentVariable("SBE_SOLUTION_DIRECTORY")
+                ?? Path.GetFullPath("../../../../");
+            var solution = new XmlDocument();
+            solution.Load(Path.Combine(solutionDirectory, "ServiceBusExplorer.slnx"));
+            var projectFiles = solution.SelectNodes("//Project/@Path").Cast<XmlAttribute>()
+                .Select(path => Path.Combine(solutionDirectory, path.Value));
             
             var xmlDocument = new XmlDocument();
 

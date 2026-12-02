@@ -12,3 +12,11 @@ jobs:
     with: 
       release-version: '0.0.0'
       cache-build: false
+
+  rehearse-distributions:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/rehearse-distributions.yml
+    with:
+      release-version: '1.2.3'
+      source-sha: ${{ github.event.pull_request.head.sha || github.sha }}

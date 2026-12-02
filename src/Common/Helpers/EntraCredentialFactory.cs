@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team 
 //
@@ -32,7 +32,9 @@ using Azure.Core;
 using Azure.Identity;
 using Azure.Identity.Broker;
 using Microsoft.Identity.Client;
+#if NETFRAMEWORK
 using Microsoft.ServiceBus;
+#endif
 
 #endregion
 
@@ -58,12 +60,16 @@ namespace ServiceBusExplorer.Helpers
         static readonly ConcurrentDictionary<string, InteractiveBrowserCredential> systemBrowserCredentials =
             new ConcurrentDictionary<string, InteractiveBrowserCredential>(StringComparer.OrdinalIgnoreCase);
         static readonly object credentialCacheLock = new object();
+#if NETFRAMEWORK
         static readonly ConcurrentDictionary<string, AzureActiveDirectoryTokenProvider.AuthenticationCallback> authenticationCallbacks =
             new ConcurrentDictionary<string, AzureActiveDirectoryTokenProvider.AuthenticationCallback>(StringComparer.OrdinalIgnoreCase);
+#endif
         static readonly ConcurrentDictionary<string, TokenCredential> tokenCredentials =
             new ConcurrentDictionary<string, TokenCredential>(StringComparer.OrdinalIgnoreCase);
+#if NETFRAMEWORK
         static readonly ConcurrentDictionary<string, TokenProvider> tokenProviders =
             new ConcurrentDictionary<string, TokenProvider>(StringComparer.OrdinalIgnoreCase);
+#endif
         // Serialize interactive requests for the same tenant, including different SDKs and audiences.
         static readonly ConcurrentDictionary<string, InteractiveLoginGate> interactiveLoginGates =
             new ConcurrentDictionary<string, InteractiveLoginGate>(StringComparer.OrdinalIgnoreCase);
@@ -175,6 +181,7 @@ namespace ServiceBusExplorer.Helpers
             });
         }
 
+#if NETFRAMEWORK
         /// <summary>
         /// Creates an authentication callback for the old WindowsAzure.ServiceBus SDK
         /// that obtains tokens via interactive browser sign-in.
@@ -241,6 +248,7 @@ namespace ServiceBusExplorer.Helpers
                     null));
         }
 
+#endif
         /// <summary>
         /// Returns a TokenCredential suitable for the new Azure.Messaging.ServiceBus SDK.
         /// </summary>
@@ -263,9 +271,11 @@ namespace ServiceBusExplorer.Helpers
                 foreach (var window in brokerWindows.Values) window.Credentials.Clear();
             }
             systemBrowserCredentials.Clear();
-            authenticationCallbacks.Clear();
             tokenCredentials.Clear();
+#if NETFRAMEWORK
+            authenticationCallbacks.Clear();
             tokenProviders.Clear();
+#endif
             // interactiveLoginGates is deliberately not cleared: the semaphores are mutual-exclusion
             // primitives, not cached state, and removing one that a sign-in still holds would let a
             // concurrent caller open a second browser prompt.

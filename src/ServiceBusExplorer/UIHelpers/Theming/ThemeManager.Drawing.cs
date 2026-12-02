@@ -28,8 +28,10 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                     break;
                 case ComboBox combo:
                     combo.DrawItem += DrawCombo;
+#if NETFRAMEWORK
                     if (combo is PopupComboBox popup)
                         popup.DropDown += PopupOpening;
+#endif
                     break;
                 case TreeView tree:
                     tree.DrawNode += DrawNode;
@@ -113,12 +115,14 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             e.DrawFocusRectangle();
         }
 
+#if NETFRAMEWORK
         private static void PopupOpening(object sender, EventArgs e)
         {
             var popup = (PopupComboBox)sender;
             if (popup.DropDownControl != null)
                 Register(popup.DropDownControl);
         }
+#endif
 
         private static void DrawNode(object sender, DrawTreeNodeEventArgs e)
         {

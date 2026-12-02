@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team 
 //
@@ -109,6 +109,13 @@ namespace ServiceBusExplorer.Helpers
 
             return CreateConfiguration(applicationConfiguration, userConfigFilePath, configFileUse,
                 writeToLog);
+        }
+        /// <summary>Open an explicitly selected application and user configuration pair.</summary>
+        public static TwoFilesConfiguration OpenMapped(string applicationConfigFilePath, string userConfigFilePath,
+            ConfigFileUse configFileUse)
+        {
+            return CreateConfiguration(OpenUserConfiguration(applicationConfigFilePath), userConfigFilePath,
+                configFileUse);
         }
         #endregion
 
@@ -950,9 +957,7 @@ namespace ServiceBusExplorer.Helpers
             else
             {
                 // Reset the configuration
-                ConfigurationManager.RefreshSection(sectionName);
-                applicationConfiguration = ConfigurationManager
-                    .OpenExeConfiguration(ConfigurationUserLevel.None);
+                applicationConfiguration = OpenUserConfiguration(applicationConfiguration.FilePath);
             }
         }
 
@@ -977,10 +982,7 @@ namespace ServiceBusExplorer.Helpers
                 }
                 else
                 {
-                    ConfigurationManager.RefreshSection(sectionName);
-
-                    singleConfiguration = applicationConfiguration = ConfigurationManager
-                        .OpenExeConfiguration(ConfigurationUserLevel.None);
+                    singleConfiguration = applicationConfiguration = OpenUserConfiguration(applicationConfiguration.FilePath);
                 }
 
 

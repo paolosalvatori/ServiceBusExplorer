@@ -50,12 +50,18 @@ namespace ServiceBusExplorer
         [STAThread]
         static void Main(string[] args)
         {
+#if NET
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+            Application.SetDefaultFont(new System.Drawing.Font("Microsoft Sans Serif", 8.25F));
+#endif
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             ThemeManager.Initialize();
             Application.ThreadException += Application_ThreadException;
             AppDomain.CurrentDomain.UnhandledException += CurrentDomain_UnhandledException;
+#if NETFRAMEWORK
             ServicePointManager.DefaultConnectionLimit = 200;
+#endif
             try
             {
                 CommandLineOptions.ProcessCommandLineArguments(args, out var argument, out var value, out var helpText);

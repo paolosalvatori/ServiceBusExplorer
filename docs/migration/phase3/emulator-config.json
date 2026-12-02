@@ -1,0 +1,86 @@
+{
+  "UserConfig": {
+    "Logging": {
+      "Type": "Console"
+    },
+    "Namespaces": [
+      {
+        "Topics": [
+          {
+            "Subscriptions": [
+              {
+                "Properties": {
+                  "LockDuration": "PT1M",
+                  "RequiresSession": false,
+                  "MaxDeliveryCount": 5,
+                  "DefaultMessageTimeToLive": "PT1H"
+                },
+                "Name": "p3-sub"
+              }
+            ],
+            "Properties": {
+              "DefaultMessageTimeToLive": "PT1H"
+            },
+            "Name": "p3-framework-topic"
+          },
+          {
+            "Subscriptions": [
+              {
+                "Properties": {
+                  "LockDuration": "PT1M",
+                  "RequiresSession": false,
+                  "MaxDeliveryCount": 5,
+                  "DefaultMessageTimeToLive": "PT1H"
+                },
+                "Name": "p3-sub"
+              }
+            ],
+            "Properties": {
+              "DefaultMessageTimeToLive": "PT1H"
+            },
+            "Name": "p3-pilot-topic"
+          }
+        ],
+        "Queues": [
+          {
+            "Properties": {
+              "LockDuration": "PT1M",
+              "RequiresSession": false,
+              "MaxDeliveryCount": 5,
+              "DefaultMessageTimeToLive": "PT1H"
+            },
+            "Name": "p3-framework"
+          },
+          {
+            "Properties": {
+              "LockDuration": "PT1M",
+              "RequiresSession": true,
+              "MaxDeliveryCount": 5,
+              "DefaultMessageTimeToLive": "PT1H"
+            },
+            "Name": "p3-framework-sessions"
+          },
+          {
+            "Properties": {
+              "LockDuration": "PT1M",
+              "RequiresSession": false,
+              "MaxDeliveryCount": 5,
+              "DefaultMessageTimeToLive": "PT1H"
+            },
+            "Name": "p3-pilot"
+          },
+          {
+            "Properties": {
+              "LockDuration": "PT1M",
+              "RequiresSession": true,
+              "MaxDeliveryCount": 5,
+              "DefaultMessageTimeToLive": "PT1H"
+            },
+            "Name": "p3-pilot-sessions"
+          }
+        ],
+        "Name": "sbemulatorns"
+      }
+    ]
+  }
+}
