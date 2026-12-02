@@ -7,7 +7,7 @@
     <TargetFramework Condition="'$(IsDesktopPilot)' == 'true'">net11.0-windows</TargetFramework>
     <UseWindowsForms Condition="'$(IsDesktopPilot)' == 'true'">true</UseWindowsForms>
     <LangVersion>latest</LangVersion>
-    <OutputPath Condition="'$(IsDesktopPilot)' != 'true'">bin\$(Configuration)\</OutputPath>
+    <OutputPath Condition="'$(IsDesktopPilot)' != 'true' and '$(SBE_ARTIFACTS_ROOT)' == ''">bin\$(Configuration)\</OutputPath>
     <AssemblyVersion>1.0.0.1</AssemblyVersion>
     <NoWarn>7035</NoWarn>
   </PropertyGroup>

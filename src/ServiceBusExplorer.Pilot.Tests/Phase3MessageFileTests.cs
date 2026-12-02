@@ -35,6 +35,47 @@ namespace ServiceBusExplorer.Pilot.Tests
         }
 
         [Fact]
+        public void EditedBodyWithRelativeTtlRoundTripsWithoutAddingClockValues()
+        {
+            var message = new DesktopMessage(new ServiceBusMessage("original"))
+            {
+                TimeToLive = TimeSpan.FromMinutes(2)
+            }.CopyForSend();
+            message.BodyText = "updated";
+            var raw = message.ToServiceBusMessage().GetRawAmqpMessage();
+            Assert.Null(raw.Properties.CreationTime);
+            Assert.Null(raw.Properties.AbsoluteExpiryTime);
+            var path = Path.Combine(directory, "edited.json");
+            DesktopMessageFile.Save(path, message);
+            var reopened = Assert.Single(DesktopMessageFile.Load(path));
+            Assert.Equal("updated", reopened.BodyText);
+            Assert.Equal(TimeSpan.FromMinutes(2), reopened.TimeToLive);
+            Assert.Null(raw.Properties.CreationTime);
+            Assert.Null(raw.Properties.AbsoluteExpiryTime);
+        }
+
+        [Fact]
+        public void RelativeTtlDoesNotHideExplicitTimestampsOrUnrepresentedAnnotations()
+        {
+            var sdk = new ServiceBusMessage("original") { TimeToLive = TimeSpan.FromMinutes(2) };
+            var raw = sdk.GetRawAmqpMessage();
+            raw.Properties.CreationTime = DateTimeOffset.UnixEpoch;
+            raw.Properties.AbsoluteExpiryTime = DateTimeOffset.UnixEpoch.AddMinutes(2);
+            var copy = new DesktopMessage(sdk).CopyForSend();
+            var copiedProperties = copy.ToServiceBusMessage().GetRawAmqpMessage().Properties;
+            Assert.Equal(raw.Properties.CreationTime, copiedProperties.CreationTime);
+            Assert.Equal(raw.Properties.AbsoluteExpiryTime, copiedProperties.AbsoluteExpiryTime);
+            var path = Path.Combine(directory, "existing.json");
+            File.WriteAllText(path, "existing export");
+            Assert.Throws<NotSupportedException>(() => DesktopMessageFile.Save(path, copy));
+            raw.Properties.CreationTime = null;
+            raw.Properties.AbsoluteExpiryTime = null;
+            raw.DeliveryAnnotations["custom"] = "retain";
+            Assert.Throws<NotSupportedException>(() => DesktopMessageFile.Save(path, new DesktopMessage(sdk)));
+            Assert.Equal("existing export", File.ReadAllText(path));
+        }
+
+        [Fact]
         public void StructuredAndOpaqueSectionsAreRetainedByWireFile()
         {
             var archive = Path.Combine(directory, "message.amqp");

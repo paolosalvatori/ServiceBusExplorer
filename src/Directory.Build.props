@@ -14,4 +14,10 @@
     <BaseOutputPath>bin\Pilot\</BaseOutputPath>
     <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
   </PropertyGroup>
+  <!-- CI supplies an absolute directory for one commit, target and architecture. -->
+  <PropertyGroup Condition="'$(SBE_ARTIFACTS_ROOT)' != ''">
+    <BaseIntermediateOutputPath>$(SBE_ARTIFACTS_ROOT)\obj\$(MSBuildProjectName)\</BaseIntermediateOutputPath>
+    <BaseOutputPath>$(SBE_ARTIFACTS_ROOT)\bin\$(MSBuildProjectName)\</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
 </Project>

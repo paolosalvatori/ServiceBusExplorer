@@ -2,7 +2,7 @@
 
 Phase 3 of [#944](https://github.com/paolosalvatori/ServiceBusExplorer/issues/944) starts at the [Phase 2 handoff](net11-phase-2.md), `d51892f50cebf3e0d0641d27c855d04502c0affd`. The rollback reference is the original `net472` Release ZIP from `4e2b3551308842d933c9b55eced172366da4bc6d`. Both desktop targets continue to build in isolation. Deferred resource cleanup is tracked separately in [#947](https://github.com/paolosalvatori/ServiceBusExplorer/issues/947).
 
-**Tested product revision** `aa7b25e07de231970002fb1c5d2d11e53ba21e2f` on `eat/net11-phase-3`. The documentation commit adds this handoff, the emulator configuration and the screenshot. List the 60 changed product and fixture files with `git diff --name-status d51892f aa7b25e`.
+**Tested product revision** `aa7b25e07de231970002fb1c5d2d11e53ba21e2f` on `feat/net11-phase-3`. The documentation commit adds this handoff, the emulator configuration and the screenshot. List the 60 changed product and fixture files with `git diff --name-status d51892f aa7b25e`.
 
 **Independent Reviewer approved the source handoff and rejected full Phase 3 acceptance.** Security approved the saved Entra settings and local credential-cache fix. The live rows below require a designated disposable Azure environment, identity or external peer.
 

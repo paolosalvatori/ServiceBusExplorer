@@ -65,7 +65,15 @@ namespace ServiceBusExplorer.Helpers
         public DesktopMessage CopyForSend()
         {
             // Copy every AMQP section, including Value and Sequence bodies, before applying editor changes.
-            var copy = AmqpAnnotatedMessage.FromBytes(message.GetRawAmqpMessage().ToBytes());
+            var source = message.GetRawAmqpMessage();
+            var copy = AmqpAnnotatedMessage.FromBytes(source.ToBytes());
+            if (source.Header.TimeToLive.HasValue)
+            {
+                // Serializing a TTL synthesizes timestamps. Keep the editor's original properties.
+                copy.Properties.CreationTime = source.Properties.CreationTime;
+                copy.Properties.AbsoluteExpiryTime = source.Properties.AbsoluteExpiryTime;
+                copy.Header.TimeToLive = source.Header.TimeToLive;
+            }
             return new DesktopMessage(new ServiceBusMessage(copy)) { FileTemplate = FileTemplate, SourceBatchPath = SourceBatchPath };
         }
 

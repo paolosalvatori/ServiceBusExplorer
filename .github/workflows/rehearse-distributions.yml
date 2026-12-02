@@ -1,0 +1,144 @@
+name: Build and rehearse Windows distributions
+
+on:
+  workflow_call:
+    inputs:
+      release-version:
+        required: true
+        type: string
+      source-sha:
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      release-version:
+        description: Version to build for the package rehearsal
+        type: string
+        default: '1.2.3'
+
+permissions:
+  contents: read
+
+env:
+  SOURCE_SHA: ${{ inputs.source-sha || github.sha }}
+  RELEASE_VERSION: ${{ inputs.release-version }}
+
+jobs:
+  build:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: net472, architecture: anycpu, sdk: 11.0.100 }
+          - { target: net11.0-windows, architecture: win-x64, sdk: 11.0.100 }
+    name: Build and test ${{ matrix.target }} (${{ matrix.architecture }})
+    env:
+      TARGET: ${{ matrix.target }}
+      EXPECTED_SDK: ${{ matrix.sdk }}
+      SBE_ARTIFACTS_ROOT: ${{ github.workspace }}\TestResults\build\${{ inputs.source-sha || github.sha }}\${{ matrix.target }}\${{ matrix.architecture }}
+      NUGET_PACKAGES: ${{ github.workspace }}\TestResults\packages\${{ inputs.source-sha || github.sha }}\${{ matrix.target }}\${{ matrix.architecture }}
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+      - run: git fetch --no-tags https://github.com/paolosalvatori/ServiceBusExplorer.git "+refs/tags/*:refs/upstream-release-tags/*"
+      - uses: actions/setup-dotnet@baa11fbfe1d6520db94683bd5c7a3818018e4309 # v5.1.0
+        with:
+          dotnet-version: ${{ matrix.sdk }}
+      - name: Pin and verify effective SDK
+        run: |
+          @{sdk=@{version=$env:EXPECTED_SDK; rollForward='disable'}} | ConvertTo-Json | Set-Content -Encoding utf8 global.json
+          if ((dotnet --version) -ne $env:EXPECTED_SDK) { throw 'Unexpected SDK.' }
+      - uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ env.SOURCE_SHA }}-${{ matrix.target }}-${{ matrix.architecture }}-${{ matrix.sdk }}
+      - name: Restore, build and stage archive
+        run: ./tools/release/Build-ReleaseLane.ps1 -Target $env:TARGET -Commit $env:SOURCE_SHA -Version $env:RELEASE_VERSION -OutputDirectory archives
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: zip-${{ env.SOURCE_SHA }}-${{ matrix.target }}-${{ matrix.architecture }}
+          path: archives
+          if-no-files-found: error
+          compression-level: 0
+      - name: Run suite and desktop regressions
+        run: ./tools/release/Test-ReleaseLane.ps1 -Target $env:TARGET -Version $env:RELEASE_VERSION -ResultsDirectory trx
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: trx-${{ env.SOURCE_SHA }}-${{ matrix.target }}-${{ matrix.architecture }}
+          path: trx/*.trx
+          if-no-files-found: error
+
+  clean-launch:
+    needs: build
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, target: net472, architecture: anycpu }
+          - { runner: windows-11-arm, target: net472, architecture: anycpu }
+          - { runner: windows-2025, target: net11.0-windows, architecture: win-x64 }
+    runs-on: ${{ matrix.runner }}
+    name: Installed ${{ matrix.target }} on ${{ matrix.runner }}
+    env:
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: zip-${{ env.SOURCE_SHA }}-${{ matrix.target }}-${{ matrix.architecture }}
+          path: archives
+      - name: Ensure x64 Windows Desktop Runtime 11
+        if: matrix.target == 'net11.0-windows'
+        run: |
+          if (!(dotnet --list-runtimes | Select-String '^Microsoft.WindowsDesktop.App 11\.0\.')) {
+            choco install dotnet-11.0-desktopruntime --version=11.0.0 -y --no-progress
+            if ($LASTEXITCODE -notin 0,3010) { throw 'Desktop Runtime installation failed.' }
+            exit 0
+          }
+      - name: Verify and launch archive
+        run: |
+          . ./tools/release/ReleaseAsset.ps1
+          $asset = Get-ReleaseAsset -Target $env:TARGET -Version $env:RELEASE_VERSION -Commit $env:SOURCE_SHA
+          $zip = Get-VerifiedReleaseZip (Get-ChildItem archives/*.zip).FullName $asset.FileName
+          ./tools/release/Test-InstalledArtifact.ps1 -ZipPath $zip.FullName -Target $env:TARGET -ExpectedVersion $asset.FileVersion -EvidenceDirectory evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: installed-${{ env.SOURCE_SHA }}-${{ matrix.target }}-${{ matrix.architecture }}-${{ matrix.runner }}
+          path: evidence/*.json
+          if-no-files-found: error
+
+  pack:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: windows-2025
+    name: Rehearse both package channels
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: zip-${{ env.SOURCE_SHA }}-*
+          path: archives
+          merge-multiple: true
+      - run: ./tools/release/Test-PackageSelection.ps1 -ArchiveDirectory archives -OutputDirectory packages -Version $env:RELEASE_VERSION -Commit $env:SOURCE_SHA
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: ${{ !cancelled() }}
+        with:
+          name: packages-${{ env.SOURCE_SHA }}-net472-anycpu-net11.0-windows-win-x64
+          path: |
+            packages/*/*/*.nupkg
+            packages/*/*/winget/*.yaml
+          if-no-files-found: error

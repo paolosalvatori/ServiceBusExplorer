@@ -9,7 +9,7 @@
 		<Company>Microsoft</Company>
 		<Product>ServiceBusExplorer.Tests</Product>
 		<Copyright>Copyright © Microsoft 2016</Copyright>
-		<OutputPath>bin\$(Configuration)\</OutputPath>
+		<OutputPath Condition="'$(SBE_ARTIFACTS_ROOT)' == ''">bin\$(Configuration)\</OutputPath>
     <NoWarn>7035</NoWarn>
   </PropertyGroup>
 	<PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">

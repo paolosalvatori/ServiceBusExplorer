@@ -375,7 +375,8 @@ namespace ServiceBusExplorer.Tests.Forms
             RunOnSta(() =>
             {
                 using var form = new TextForm("Message", "payload");
-                form.Show();
+                // Exercise the dialog handlers with synthetic mouse events, without native pointer input.
+                ThemeManager.Register(form);
                 var button = (Button)form.Controls.Find("btnOk", true)[0];
                 var originalStyle = button.FlatStyle;
                 var originalForeground = button.ForeColor;
@@ -409,11 +410,11 @@ namespace ServiceBusExplorer.Tests.Forms
                 ThemeManager.HighContrastProvider = () => false;
                 ThemeManager.SetThemeMode(ThemeMode.Light);
                 button.FlatStyle.Should().Be(originalStyle);
-                button.ForeColor.Should().Be(originalForeground);
+                button.ForeColor.Should().Be(originalForeground, "switching to light must restore the original foreground before hover");
                 RaiseControlEvent(button, "OnMouseEnter", EventArgs.Empty);
                 button.ForeColor.Should().Be(Color.White);
                 RaiseControlEvent(button, "OnMouseLeave", EventArgs.Empty);
-                button.ForeColor.Should().Be(SystemColors.ControlText);
+                button.ForeColor.Should().Be(SystemColors.ControlText, "leaving the button in light mode must restore the legacy foreground");
             });
         }
 

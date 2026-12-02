@@ -179,9 +179,27 @@ namespace ServiceBusExplorer.Helpers
             data["properties"] = properties;
             // Do not silently discard unrepresented AMQP sections, typed identifiers, or binary metadata.
             var restored = ReadTemplate(data).ToServiceBusMessage().GetRawAmqpMessage();
-            if (!raw.ToBytes().ToMemory().Span.SequenceEqual(restored.ToBytes().ToMemory().Span))
+            if (raw.Header.TimeToLive != restored.Header.TimeToLive ||
+                !TemplateComparisonBytes(raw).Span.SequenceEqual(TemplateComparisonBytes(restored).Span))
                 throw UnsupportedTemplate();
             return data;
+        }
+
+        private static ReadOnlyMemory<byte> TemplateComparisonBytes(AmqpAnnotatedMessage raw)
+        {
+            // Framework JSON has only a relative TTL, never explicit creation or expiry timestamps.
+            if (raw.Properties.CreationTime.HasValue || raw.Properties.AbsoluteExpiryTime.HasValue)
+                throw UnsupportedTemplate();
+            var wire = raw.ToBytes();
+            if (!raw.Header.TimeToLive.HasValue) return wire.ToMemory();
+
+            // The SDK stamps the clock into each wire encoding of a TTL. Compare the relative TTL
+            // separately and the other sections without those generated timestamps.
+            var copy = AmqpAnnotatedMessage.FromBytes(wire);
+            copy.Header.TimeToLive = null;
+            copy.Properties.CreationTime = null;
+            copy.Properties.AbsoluteExpiryTime = null;
+            return copy.ToBytes().ToMemory();
         }
 
         private static NotSupportedException UnsupportedTemplate() =>
