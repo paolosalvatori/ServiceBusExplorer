@@ -24,7 +24,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
+#if NETFRAMEWORK
 using Microsoft.ServiceBus;
+#else
+using ConnectivityMode = ServiceBusExplorer.Helpers.StoredConnectivityMode;
+#endif
 #endregion
 
 namespace ServiceBusExplorer.Helpers

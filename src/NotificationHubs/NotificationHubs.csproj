@@ -4,11 +4,12 @@
 		<RootNamespace>ServiceBusExplorer.NotificationHubs</RootNamespace>
 		<AssemblyName>ServiceBusExplorer.NotificationHubs</AssemblyName>
 		<AssemblyVersion>1.0.0.1</AssemblyVersion>
-		<TargetFramework>net472</TargetFramework>
+		<TargetFramework Condition="'$(IsDesktopPilot)' != 'true'">net472</TargetFramework>
+		<TargetFramework Condition="'$(IsDesktopPilot)' == 'true'">net11.0-windows</TargetFramework>
 		<AssemblyTitle>NotificationHubs</AssemblyTitle>
 		<Product>NotificationHubs</Product>
 		<Copyright>Copyright ©  2019</Copyright>
-		<OutputPath>bin\$(Configuration)\</OutputPath>
+		<OutputPath Condition="'$(IsDesktopPilot)' != 'true'">bin\$(Configuration)\</OutputPath>
     <NoWarn>7035</NoWarn>
   </PropertyGroup>
 	<PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
@@ -23,7 +24,7 @@
 		<PackageReference Include="Microsoft.Azure.NotificationHubs" />
 		<PackageReference Include="Newtonsoft.Json" />
 	</ItemGroup>
-	<ItemGroup>
+	<ItemGroup Condition="'$(IsDesktopPilot)' != 'true'">
 		<Reference Include="System.ServiceModel" />
 		<Reference Include="System.Data.DataSetExtensions" />
 		<Reference Include="Microsoft.CSharp" />

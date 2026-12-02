@@ -7,4 +7,11 @@
 		<GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
 		<GenerateAssemblyInfo>true</GenerateAssemblyInfo>
 	</PropertyGroup>
+  <!-- The sibling pilot projects share source directories with their Framework counterparts. -->
+  <PropertyGroup Condition="$(MSBuildProjectName.EndsWith('.Pilot'))">
+    <IsDesktopPilot>true</IsDesktopPilot>
+    <BaseIntermediateOutputPath>obj\Pilot\</BaseIntermediateOutputPath>
+    <BaseOutputPath>bin\Pilot\</BaseOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj\**;bin\**</DefaultItemExcludes>
+  </PropertyGroup>
 </Project>

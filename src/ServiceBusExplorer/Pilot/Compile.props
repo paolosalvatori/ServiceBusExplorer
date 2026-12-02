@@ -1,0 +1,14 @@
+<Project>
+  <ItemGroup>
+    <!-- The desktop designers size anchored children against their final parent bounds. -->
+    <RuntimeHostConfigurationOption Include="System.Windows.Forms.AnchorLayoutV2" Value="true" />
+    <Compile Remove="@(Compile)" />
+    <Compile Include="..\Common\Helpers\FilterExpressionHelper.cs" Link="Helpers\FilterExpressionHelper.cs" />
+    <Compile Include="Program.cs;CommandLineOptions.cs;ServiceBusExplorerResources.Designer.cs;Properties\Resources.Designer.cs;Pilot\*.cs" />
+    <Compile Include="Forms\MainForm*.cs;Forms\MessageForm*.cs;Forms\ThemedForm.cs;Forms\ParameterForm*.cs;Forms\AboutForm*.cs;Forms\TextForm*.cs" />
+    <Compile Include="Controls\ListenerControl*.cs;Controls\DashboardControl.cs;Controls\Grouper.cs;Controls\NumericTextBox.cs;Controls\HeaderPanel*.cs;Controls\NativeMethods.cs" />
+    <Compile Include="UIHelpers\Theming\*.cs;UIHelpers\ControlHelper.cs;UIHelpers\ColorContrast.cs;UIHelpers\CopyBodyButtonHelper.cs;UIHelpers\DictionaryPropertyDescriptor.cs;UIHelpers\DictionaryPropertyGridAdapter.cs;UIHelpers\NativeMethods.cs;UIHelpers\ListenerShutdownCoordinator.cs;UIHelpers\ScrollBarHelper.cs;UIHelpers\WaitCursorScope.cs" />
+    <EmbeddedResource Remove="@(EmbeddedResource)" />
+    <EmbeddedResource Include="Forms\MainForm.resx;Forms\MessageForm.resx;Forms\TextForm.resx;Forms\ParameterForm.resx;Forms\AboutForm.resx;Controls\ListenerControl.resx;Controls\Grouper.resx;Controls\HeaderPanel.resx;Properties\Resources.resx;ServiceBusExplorerResources.resx" />
+  </ItemGroup>
+</Project>

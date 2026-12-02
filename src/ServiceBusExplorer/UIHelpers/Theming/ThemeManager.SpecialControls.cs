@@ -71,6 +71,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
         private static void CaptureSpecialControl(Control control, ThemeSnapshot state)
         {
+#if NETFRAMEWORK
             if (control is ServiceBusExplorer.Controls.CustomTrackBar track)
             {
                 state.Capture("Tick", () => track.TickColor, value => track.TickColor = value);
@@ -79,6 +80,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 state.Capture("TrackLine", () => track.TrackLineColor, value => track.TrackLineColor = value);
                 state.Capture("TrackBrush", () => track.TrackLineBrushStyle, value => track.TrackLineBrushStyle = value);
             }
+#endif
             if (control is LinkLabel link)
             {
                 state.Capture("Link", () => link.LinkColor, value => link.LinkColor = value);
@@ -113,6 +115,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
         private static void ApplySpecialControl(Control control)
         {
+#if NETFRAMEWORK
             if (control is ServiceBusExplorer.Controls.CustomTrackBar track)
             {
                 track.TickColor = Palette.MutedText;
@@ -121,6 +124,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 track.TrackLineColor = Palette.Raised;
                 track.TrackLineBrushStyle = ServiceBusExplorer.Controls.BrushStyle.Solid;
             }
+#endif
             if (control is FastColoredTextBox editor)
             {
                 editor.BackColor = Palette.Surface;

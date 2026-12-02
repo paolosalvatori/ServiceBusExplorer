@@ -110,6 +110,7 @@ namespace ServiceBusExplorer.Forms
         #endregion
 
         #region Public Properties
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public string Content { get; set; }
 
         public override sealed string Text

@@ -1,0 +1,4 @@
+<Project>
+  <Import Project="Common.csproj" />
+  <Import Project="Pilot\Compile.props" Condition="Exists('Pilot\Compile.props')" />
+</Project>
