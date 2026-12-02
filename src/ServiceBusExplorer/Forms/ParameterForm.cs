@@ -116,6 +116,7 @@ namespace ServiceBusExplorer.Forms
         #endregion
 
         #region Public Properties
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
         public IList<string> ParameterValues { get; set; }
         #endregion
 

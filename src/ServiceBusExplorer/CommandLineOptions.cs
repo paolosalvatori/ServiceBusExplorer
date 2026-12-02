@@ -24,7 +24,7 @@
         public string SubscriptionFilter { get; set; }
 
         [Usage(ApplicationAlias = "ServiceBusExplorer")]
-        public static IEnumerable<Example> Examples =>
+        public static IEnumerable<Example> Examples { get; } =
             new List<Example>() {
                 new Example("1. Use a namespace named paolosalvatori and set filters on queue, topic and subscription where they all start with \"request\"", 
                     new CommandLineOptions

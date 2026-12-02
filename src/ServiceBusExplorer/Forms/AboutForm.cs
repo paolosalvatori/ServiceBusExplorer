@@ -136,11 +136,11 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
-        protected override void OnClosing(CancelEventArgs e)
+        protected override void OnFormClosing(FormClosingEventArgs e)
         {
             timer.Enabled = false;
             timer.Dispose();
-            base.OnClosing(e);
+            base.OnFormClosing(e);
         }
 
         /// <summary>

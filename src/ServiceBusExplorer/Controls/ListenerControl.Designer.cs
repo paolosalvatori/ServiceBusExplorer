@@ -911,7 +911,15 @@
             this.txtMessageText.Name = "txtMessageText";
             this.txtMessageText.Paddings = new System.Windows.Forms.Padding(0);
             this.txtMessageText.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.txtMessageText.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("txtMessageText.ServiceColors")));
+            this.txtMessageText.ServiceColors = new FastColoredTextBoxNS.ServiceColors
+            {
+                CollapseMarkerForeColor = (System.Drawing.Color)resources.GetObject("txtMessageText.CollapseMarkerForeColor"),
+                CollapseMarkerBackColor = (System.Drawing.Color)resources.GetObject("txtMessageText.CollapseMarkerBackColor"),
+                CollapseMarkerBorderColor = (System.Drawing.Color)resources.GetObject("txtMessageText.CollapseMarkerBorderColor"),
+                ExpandMarkerForeColor = (System.Drawing.Color)resources.GetObject("txtMessageText.ExpandMarkerForeColor"),
+                ExpandMarkerBackColor = (System.Drawing.Color)resources.GetObject("txtMessageText.ExpandMarkerBackColor"),
+                ExpandMarkerBorderColor = (System.Drawing.Color)resources.GetObject("txtMessageText.ExpandMarkerBorderColor")
+            };
             this.txtMessageText.Size = new System.Drawing.Size(576, 164);
             this.txtMessageText.TabIndex = 0;
             this.txtMessageText.Zoom = 100;

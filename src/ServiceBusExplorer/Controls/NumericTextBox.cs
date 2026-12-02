@@ -90,12 +90,16 @@ namespace ServiceBusExplorer.Controls
 
         public decimal DecimalValue => TryParseDecimal(out var value) ? value : throw new FormatException($"Unable to parse value {Text} to decimal value");
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public bool AllowSpace { set; get; }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public bool AllowDecimal { set; get; }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public bool AllowNegative { set; get; }
 
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public bool IsZeroWhenEmpty { get; set; }
 
         #endregion

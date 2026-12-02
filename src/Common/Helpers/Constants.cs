@@ -23,7 +23,11 @@
 
 using System;
 using System.Collections.Generic;
-using Microsoft.ServiceBus.Messaging;
+#if NETFRAMEWORK
+using MessageModel = Microsoft.ServiceBus.Messaging.BrokeredMessage;
+#else
+using MessageModel = ServiceBusExplorer.Helpers.DesktopMessage;
+#endif
 
 #endregion
 
@@ -85,7 +89,7 @@ namespace ServiceBusExplorer.Helpers
         public static readonly List<string> SupportedClaims = new List<string> { "Manage", "Send", "Listen" };
         public static readonly List<string> SupportedSubQueueNames = new List<string> { "$DeadLetterQueue" };
         public static readonly Type ConstantsType = typeof(Constants);
-        public static readonly Type MessageType = typeof(BrokeredMessage);
+        public static readonly Type MessageType = typeof(MessageModel);
         public static readonly Type GuidType = typeof(Guid);
         public static readonly Type ObjectType = typeof(object);
         public static readonly List<string> AlwaysOmittedProperties = new List<string> {"DeadLetterReason", "DeadLetterErrorDescription", "NServiceBus.Transport.Recovery"};

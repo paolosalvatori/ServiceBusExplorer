@@ -235,7 +235,15 @@ namespace ServiceBusExplorer.Forms
             this.txtMessageText.Name = "txtMessageText";
             this.txtMessageText.Paddings = new System.Windows.Forms.Padding(0);
             this.txtMessageText.SelectionColor = System.Drawing.Color.FromArgb(((int)(((byte)(60)))), ((int)(((byte)(0)))), ((int)(((byte)(0)))), ((int)(((byte)(255)))));
-            this.txtMessageText.ServiceColors = ((FastColoredTextBoxNS.ServiceColors)(resources.GetObject("txtMessageText.ServiceColors")));
+            this.txtMessageText.ServiceColors = new FastColoredTextBoxNS.ServiceColors
+            {
+                CollapseMarkerForeColor = (System.Drawing.Color)resources.GetObject("txtMessageText.CollapseMarkerForeColor"),
+                CollapseMarkerBackColor = (System.Drawing.Color)resources.GetObject("txtMessageText.CollapseMarkerBackColor"),
+                CollapseMarkerBorderColor = (System.Drawing.Color)resources.GetObject("txtMessageText.CollapseMarkerBorderColor"),
+                ExpandMarkerForeColor = (System.Drawing.Color)resources.GetObject("txtMessageText.ExpandMarkerForeColor"),
+                ExpandMarkerBackColor = (System.Drawing.Color)resources.GetObject("txtMessageText.ExpandMarkerBackColor"),
+                ExpandMarkerBorderColor = (System.Drawing.Color)resources.GetObject("txtMessageText.ExpandMarkerBorderColor")
+            };
             this.txtMessageText.Size = new System.Drawing.Size(632, 176);
             this.txtMessageText.TabIndex = 1;
             this.txtMessageText.Zoom = 100;
@@ -431,8 +439,13 @@ namespace ServiceBusExplorer.Forms
             // 
             // MessageForm
             // 
+#if NETFRAMEWORK
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+#else
+            this.AutoScaleDimensions = new System.Drawing.SizeF(96F, 96F);
+            this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Dpi;
+#endif
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.ClientSize = new System.Drawing.Size(968, 541);
             this.Controls.Add(this.chkRemove);

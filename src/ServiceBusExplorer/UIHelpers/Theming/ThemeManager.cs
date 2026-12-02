@@ -382,7 +382,11 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             }
         }
 
+#if NETFRAMEWORK
         private static bool IsThemeExcludedControl(Control control) => control is ColorEditingControl;
+#else
+        private static bool IsThemeExcludedControl(Control control) => false;
+#endif
 
         private static void RegisterTreeNodeMenus(TreeView treeView)
         {

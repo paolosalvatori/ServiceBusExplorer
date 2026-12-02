@@ -44,6 +44,7 @@ namespace ServiceBusExplorer.Controls
 
         #region Public Properties
         [Browsable(true), Category("Custom")]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public string HeaderText
         {
             get { return headerText; }
@@ -55,6 +56,7 @@ namespace ServiceBusExplorer.Controls
         }
 
         [Browsable(true), Category("Custom")]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public int HeaderHeight
         {
             get { return headerHeight; }
@@ -66,6 +68,7 @@ namespace ServiceBusExplorer.Controls
         }
 
         [Browsable(true), Category("Custom")]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public Font HeaderFont
         {
             get { return headerFont; }
@@ -77,6 +80,7 @@ namespace ServiceBusExplorer.Controls
         }
 
         [Browsable(true), Category("Custom")]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public Color HeaderColor1
         {
             get { return headerColor1; }
@@ -88,6 +92,7 @@ namespace ServiceBusExplorer.Controls
         }
 
         [Browsable(true), Category("Custom")]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public Color HeaderColor2
         {
             get { return headerColor2; }
@@ -99,6 +104,7 @@ namespace ServiceBusExplorer.Controls
         }
 
         [Browsable(true), Category("Custom")]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public Image Icon
         {
             get { return icon; }
@@ -110,6 +116,7 @@ namespace ServiceBusExplorer.Controls
         }
 
         [Browsable(true), Category("Custom")]
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Visible)]
         public Color IconTransparentColor
         {
             get { return iconTransparentColor; }
