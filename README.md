@@ -64,6 +64,17 @@ scoop install extras/servicebusexplorer
 The default location of the executable is `%USERPROFILE%\scoop\apps\servicebusexplorer\current\tools\ServiceBusExplorer.exe`.
 
 ## Using GitHub
+
+### Windows installer
+
+On Windows 10 version 1809 or later with .NET Framework 4.7.2 or later, open the `ServiceBusExplorer.appinstaller` asset from the [latest stable release](https://github.com/paolosalvatori/ServiceBusExplorer/releases/latest). Select **Install** in Windows App Installer. Future launches check the same feed for updates. For a manual install or upgrade, open the versioned `.msix` asset.
+
+The installed app saves connections in the user configuration and Event Hubs checkpoints in its per-user local application data. To move from the ZIP, back up settings and checkpoints first. The ZIP supports custom inspector and generator DLLs and WCF settings that you edit beside the executable. Use that distribution if you need to customize the application directory.
+
+[Maintainer setup and installer tests](tools/msix/README.md)
+
+### List release downloads
+
 ```
 curl -s https://api.github.com/repos/paolosalvatori/ServiceBusExplorer/releases/latest | grep browser_download_url | cut -d '"' -f 4
 ```

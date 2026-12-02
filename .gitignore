@@ -167,10 +167,18 @@ $RECYCLE.BIN/
 # VS code settings
 .vscode/settings.json
 
-/.graphify/
-
 # Event Grid Explorer Library pkgrefgen
 /src/EventGridExplorerLibrary/.pkgrefgen/
+
+# Graphify generated files
+/graphify-out/
+
+# Service Bus Explorer runtime scratch files
+/src/Message.xml
+/src/RelayMessage.xml
+/src/Properties.xml
+
+/.graphify/
 
 # Local .NET 11 migration skill testing
 /.agents/skills/implement-dotnet11-migration/
