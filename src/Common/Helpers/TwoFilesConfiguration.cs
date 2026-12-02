@@ -145,12 +145,6 @@ namespace ServiceBusExplorer.Helpers
         #region Public instance methods
         public string GetStringValue(string AppSettingKey, string defaultValue = "")
         {
-            return GetStringValue(AppSettingKey, out _, defaultValue);
-        }
-
-        internal string GetStringValue(string AppSettingKey, out ConfigFileUse source, string defaultValue = "")
-        {
-            source = ConfigFileUse.None;
             string result = null;
 
             if (userConfiguration != null && UseUserConfig())
@@ -159,7 +153,6 @@ namespace ServiceBusExplorer.Helpers
 
                 if (!string.IsNullOrEmpty(result))
                 {
-                    source = ConfigFileUse.UserConfig;
                     return result;
                 }
             }
@@ -170,7 +163,6 @@ namespace ServiceBusExplorer.Helpers
 
                 if (!string.IsNullOrEmpty(result))
                 {
-                    source = ConfigFileUse.ApplicationConfig;
                     return result;
                 }
             }
@@ -352,10 +344,7 @@ namespace ServiceBusExplorer.Helpers
             return defaultValue;
         }
 
-        public Hashtable GetHashtableFromSection(string sectionName) =>
-            GetHashtableFromSection(sectionName, null);
-
-        public Hashtable GetHashtableFromSection(string sectionName, Action<Configuration, string> readEntrySetting)
+        public Hashtable GetHashtableFromSection(string sectionName)
         {
             Hashtable sectionValues = null;
 
@@ -365,7 +354,7 @@ namespace ServiceBusExplorer.Helpers
 
                 if (null != sectionInApp)
                 {
-                    sectionValues = GetHashtableFromConfigurationSection(sectionInApp, applicationConfiguration, readEntrySetting);
+                    sectionValues = GetHashtableFromConfigurationSection(sectionInApp);
                 }
             }
 
@@ -375,7 +364,7 @@ namespace ServiceBusExplorer.Helpers
 
                 if (null != sectionInUser)
                 {
-                    var sectionValuesInUserConfig = GetHashtableFromConfigurationSection(sectionInUser, userConfiguration, readEntrySetting);
+                    var sectionValuesInUserConfig = GetHashtableFromConfigurationSection(sectionInUser);
 
                     // If sectionValues has not been set previously or configFileUse is set to read 
                     // just the user config then return what we got.
@@ -420,11 +409,7 @@ namespace ServiceBusExplorer.Helpers
             return (null != resultStringApp);
         }
 
-        public void AddEntryToDictionarySection(string sectionName, string key, string value) =>
-            AddEntryToDictionarySection(sectionName, key, value, null);
-
-        public void AddEntryToDictionarySection(string sectionName, string key, string value,
-            Action<Configuration> updateSettings)
+        public void AddEntryToDictionarySection(string sectionName, string key, string value)
         {
             AquireUserConfigurationIfNeeded();
 
@@ -452,12 +437,10 @@ namespace ServiceBusExplorer.Helpers
 
             if (UseUserConfig())
             {
-                updateSettings?.Invoke(userConfiguration);
                 userConfiguration.Save();
             }
             else
             {
-                updateSettings?.Invoke(applicationConfiguration);
                 applicationConfiguration.Save(ConfigurationSaveMode.Modified);
                 ConfigurationManager.RefreshSection(sectionName);
             }
@@ -465,11 +448,7 @@ namespace ServiceBusExplorer.Helpers
 
         // It tries to update the section in both of the files
         public void UpdateEntryInDictionarySection(string sectionName, string key, string newKey,
-            string newValue, WriteToLogDelegate writeToLog) =>
-            UpdateEntryInDictionarySection(sectionName, key, newKey, newValue, writeToLog, null);
-
-        public void UpdateEntryInDictionarySection(string sectionName, string key, string newKey,
-            string newValue, WriteToLogDelegate writeToLog, Action<Configuration> updateSettings)
+            string newValue, WriteToLogDelegate writeToLog)
         {
             bool updatedUser = false;
             bool updatedApp = false;
@@ -483,7 +462,6 @@ namespace ServiceBusExplorer.Helpers
 
                 if (updatedUser)
                 {
-                    updateSettings?.Invoke(userConfiguration);
                     userConfiguration.Save();
                 }
             }
@@ -498,7 +476,6 @@ namespace ServiceBusExplorer.Helpers
 
                 if (updatedApp)
                 {
-                    updateSettings?.Invoke(applicationConfiguration);
                     applicationConfiguration.Save(ConfigurationSaveMode.Modified, forceSaveAll: true);
                     ConfigurationManager.RefreshSection(sectionName);
                 }
@@ -511,11 +488,7 @@ namespace ServiceBusExplorer.Helpers
         }
 
         public void RemoveEntryFromDictionarySection(string sectionName, string key,
-            WriteToLogDelegate writeToLog) =>
-            RemoveEntryFromDictionarySection(sectionName, key, writeToLog, null);
-
-        public void RemoveEntryFromDictionarySection(string sectionName, string key,
-            WriteToLogDelegate writeToLog, Action<Configuration> updateSettings)
+            WriteToLogDelegate writeToLog)
         {
             bool removedUser = false;
             bool removedApp = false;
@@ -529,7 +502,6 @@ namespace ServiceBusExplorer.Helpers
 
                 if (removedUser)
                 {
-                    updateSettings?.Invoke(userConfiguration);
                     userConfiguration.Save();
                 }
             }
@@ -544,7 +516,6 @@ namespace ServiceBusExplorer.Helpers
 
                 if (removedApp)
                 {
-                    updateSettings?.Invoke(applicationConfiguration);
                     applicationConfiguration.Save(ConfigurationSaveMode.Modified, forceSaveAll: true);
                     ConfigurationManager.RefreshSection(sectionName);
                 }
@@ -601,12 +572,6 @@ namespace ServiceBusExplorer.Helpers
             }
         }
 
-        internal void SaveStringSetting(string key, string value)
-        {
-            SetValue(key, value);
-            (UseUserConfig() ? userConfiguration : applicationConfiguration).Save(ConfigurationSaveMode.Modified);
-        }
-
         public void Save()
         {
             if (UseApplicationConfig())
@@ -626,9 +591,6 @@ namespace ServiceBusExplorer.Helpers
         static ConfigFileUse GetConfigFileUseValueIgnoringCache(string userConfigFilePath,
             WriteToLogDelegate writeToLog = null)
         {
-            if (DesktopPackage.IsPackaged)
-                return ConfigFileUse.UserConfig;
-
             if (null != userConfigFilePath && File.Exists(userConfigFilePath))
             {
                 Configuration userConfiguration = OpenUserConfiguration(userConfigFilePath);
@@ -689,8 +651,7 @@ namespace ServiceBusExplorer.Helpers
                                        "The setting is therefore ignored.");
         }
 
-        static Hashtable GetHashtableFromConfigurationSection(ConfigurationSection section, Configuration file,
-            Action<Configuration, string> readEntrySetting)
+        static Hashtable GetHashtableFromConfigurationSection(ConfigurationSection section)
         {
             var xml = section.SectionInformation.GetRawXml();
             Hashtable sectionValues = null;
@@ -704,11 +665,6 @@ namespace ServiceBusExplorer.Helpers
                     .Create(null, null, section: doc.DocumentElement ?? throw new InvalidDataException("A configuration file is invalid"));
             }
 
-            if (readEntrySetting != null && sectionValues != null)
-            {
-                foreach (string key in sectionValues.Keys)
-                    readEntrySetting(file, key);
-            }
             return sectionValues;
         }
 

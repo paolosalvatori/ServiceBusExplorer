@@ -200,8 +200,6 @@ namespace ServiceBusExplorer
             lock (serviceBusHelper)
             {
                 legacyEventOwner = serviceBusHelper.legacyEventOwner ?? serviceBusHelper;
-                connectionStringType = serviceBusHelper.connectionStringType;
-                IsEventHubNamespace = serviceBusHelper.IsEventHubNamespace;
                 MessageDeferProviderType = serviceBusHelper.MessageDeferProviderType;
                 connectionString = serviceBusHelper.ConnectionString;
                 serviceBusNamespaceInstance = serviceBusHelper.serviceBusNamespaceInstance;
@@ -744,9 +742,6 @@ namespace ServiceBusExplorer
                                               path,
                                               options);
         }
-
-        public virtual Task<IEnumerable<EventHubDescription>> ListEventHubsForDiscoveryAsync() =>
-            GetVisibleEventHubsAsync();
 
         /// <summary>
         /// Connects the ServiceBusHelper object to service bus namespace contained in the ServiceBusNamespaces dictionary.
