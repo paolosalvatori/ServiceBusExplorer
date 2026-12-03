@@ -125,15 +125,21 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                     button.FlatAppearance.MouseDownBackColor = palette.Selection;
                     break;
                 case CheckBox check:
-                    if (!IsHighContrast && check.FlatStyle == FlatStyle.System)
+                    if (IsHighContrast)
+                        check.FlatStyle = FlatStyle.System;
+                    else if (check.FlatStyle == FlatStyle.System)
                         check.FlatStyle = FlatStyle.Standard;
                     break;
                 case RadioButton radio:
-                    if (!IsHighContrast && radio.FlatStyle == FlatStyle.System)
+                    if (IsHighContrast)
+                        radio.FlatStyle = FlatStyle.System;
+                    else if (radio.FlatStyle == FlatStyle.System)
                         radio.FlatStyle = FlatStyle.Standard;
                     break;
                 case GroupBox groupBox:
-                    if (!IsHighContrast && groupBox.FlatStyle == FlatStyle.System)
+                    if (IsHighContrast)
+                        groupBox.FlatStyle = FlatStyle.System;
+                    else if (groupBox.FlatStyle == FlatStyle.System)
                         groupBox.FlatStyle = FlatStyle.Standard;
                     break;
                 case LinkLabel link:

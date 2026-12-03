@@ -62,7 +62,10 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             var control = (Control)sender;
             if (IsThemeExcludedControl(control))
                 return;
-            CaptureControl(control, controls.GetValue(control, CreateState).Snapshot);
+            var snapshot = controls.GetValue(control, CreateState).Snapshot;
+            CaptureControl(control, snapshot);
+            // This event may apply a themed color before the queued full refresh runs.
+            snapshot.Applied = true;
             ApplyThemedForeColor(control);
             control.Invalidate();
         }

@@ -747,6 +747,70 @@ namespace ServiceBusExplorer.Tests.Forms
         }
 
         [Fact]
+        public void SystemStyledControls_RestoreNativeRenderingWhenDarkSwitchesToHighContrast()
+        {
+            RunOnSta(() =>
+            {
+                using var panel = new Panel();
+                using var check = new CheckBox { FlatStyle = FlatStyle.System };
+                using var radio = new RadioButton { FlatStyle = FlatStyle.System };
+                using var group = new GroupBox { FlatStyle = FlatStyle.System };
+                using var custom = new CheckBox { FlatStyle = FlatStyle.Popup };
+                panel.Controls.AddRange([check, radio, group, custom]);
+                ThemeManager.Register(panel);
+
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                check.FlatStyle.Should().Be(FlatStyle.Standard);
+                radio.FlatStyle.Should().Be(FlatStyle.Standard);
+                group.FlatStyle.Should().Be(FlatStyle.Standard);
+                custom.FlatStyle.Should().Be(FlatStyle.Popup);
+
+                ThemeManager.HighContrastProvider = () => true;
+                NotifyPreferencesChanged(UserPreferenceCategory.Accessibility);
+                check.FlatStyle.Should().Be(FlatStyle.System);
+                radio.FlatStyle.Should().Be(FlatStyle.System);
+                group.FlatStyle.Should().Be(FlatStyle.System);
+                custom.FlatStyle.Should().Be(FlatStyle.System);
+
+                ThemeManager.HighContrastProvider = () => false;
+                ThemeManager.SetThemeMode(ThemeMode.Light);
+                check.FlatStyle.Should().Be(FlatStyle.System);
+                radio.FlatStyle.Should().Be(FlatStyle.System);
+                group.FlatStyle.Should().Be(FlatStyle.System);
+                custom.FlatStyle.Should().Be(FlatStyle.Popup);
+            });
+        }
+
+        [Fact]
+        public void EnabledChanged_BeforeQueuedDarkPass_RestoresForegroundAndLaterLightEdits()
+        {
+            RunOnSta(() =>
+            {
+                using var form = new Form();
+                using var caption = new Label { ForeColor = Color.Teal };
+                form.Controls.Add(caption);
+                _ = form.Handle;
+                ThemeManager.Register(form);
+
+                RunOnWorker(() => ThemeManager.SetThemeMode(ThemeMode.Dark), false);
+                caption.ForeColor.Should().Be(Color.Teal, "the UI has not processed the queued pass");
+                caption.Enabled = false;
+                caption.ForeColor.Should().Be(ThemePalette.Dark.MutedText);
+
+                ThemeManager.SetThemeMode(ThemeMode.Light);
+                caption.ForeColor.Should().Be(Color.Teal);
+                caption.ForeColor = Color.Navy;
+                Application.DoEvents();
+                caption.ForeColor.Should().Be(Color.Navy);
+
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                caption.ForeColor.Should().Be(ThemePalette.Dark.MutedText);
+                ThemeManager.SetThemeMode(ThemeMode.Light);
+                caption.ForeColor.Should().Be(Color.Navy);
+            });
+        }
+
+        [Fact]
         public void Buttons_UseNativeHighContrastRenderingAndRestoreAcrossThemeSwitches()
         {
             RunOnSta(() =>
