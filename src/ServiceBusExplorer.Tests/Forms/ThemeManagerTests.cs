@@ -1,3 +1,11 @@
+using FastColoredTextBoxNS;
+using FluentAssertions;
+using Microsoft.ServiceBus.Messaging;
+using ServiceBusExplorer.Controls;
+using ServiceBusExplorer.Enums;
+using ServiceBusExplorer.Forms;
+using ServiceBusExplorer.Helpers;
+using ServiceBusExplorer.UIHelpers.Theming;
 using System;
 using System.ComponentModel;
 using System.Drawing;
@@ -9,16 +17,8 @@ using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows.Forms;
 using System.Windows.Forms.DataVisualization.Charting;
-using FastColoredTextBoxNS;
-using TextStyle = FastColoredTextBoxNS.TextStyle;
-using FluentAssertions;
-using Microsoft.ServiceBus.Messaging;
-using ServiceBusExplorer.Controls;
-using ServiceBusExplorer.Enums;
-using ServiceBusExplorer.Forms;
-using ServiceBusExplorer.Helpers;
-using ServiceBusExplorer.UIHelpers.Theming;
 using Xunit;
+using TextStyle = FastColoredTextBoxNS.TextStyle;
 
 namespace ServiceBusExplorer.Tests.Forms
 {
@@ -156,6 +156,9 @@ namespace ServiceBusExplorer.Tests.Forms
                     var text = new TextBox { BackColor = Color.White };
                     panel.Controls.Add(text);
                     form.Controls.Add(panel);
+                    text.BackColor.Should().Be(ThemeManager.Palette.Surface,
+                        "a new control must already be themed when ControlAdded returns");
+                    panel.BackColor.Should().Be(ThemeManager.Palette.Background);
                     Application.DoEvents();
                     text.BackColor.Should().Be(ThemeManager.Palette.Surface);
                     panel.BackColor.Should().Be(ThemeManager.Palette.Background);
@@ -221,6 +224,8 @@ namespace ServiceBusExplorer.Tests.Forms
                     () => new Panel { Size = new Size(240, 160), Visible = true },
                     control => control.Location = new Point(12, 18));
 
+                painted.Should().BeFalse("replacing content must not synchronously paint intermediate layout or theme state");
+                Application.DoEvents();
                 painted.Should().BeTrue();
                 host.BackColor.Should().Be(ThemeManager.Palette.Background);
                 content.BackColor.Should().Be(ThemeManager.Palette.Background);
@@ -230,6 +235,80 @@ namespace ServiceBusExplorer.Tests.Forms
 
                 form.Close();
             });
+        }
+
+        [Fact]
+        public void ReplaceHostedContent_PublishesThemedContentAfterConfiguration()
+        {
+            RunOnSta(() =>
+            {
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                using var form = new ThemedForm();
+                using var host = new Panel { Dock = DockStyle.Fill };
+                form.Controls.Add(host);
+                form.Show();
+                var added = false;
+                host.ControlAdded += (_, e) =>
+                {
+                    added = true;
+                    e.Control.BackColor.Should().Be(ThemeManager.Palette.Background);
+                    e.Control.Bounds.Should().Be(new Rectangle(12, 18, 240, 160));
+                    e.Control.Controls[0].BackColor.Should().Be(ThemeManager.Palette.Surface);
+                };
+                ThemeManager.ReplaceHostedContent(host,
+                    () =>
+                    {
+                        var view = new Panel { BackColor = Color.White };
+                        view.Controls.Add(new TextBox { BackColor = Color.White });
+                        return view;
+                    },
+                    view => view.Bounds = new Rectangle(12, 18, 240, 160));
+                added.Should().BeTrue();
+                form.Close();
+            });
+        }
+
+        [Fact]
+        public void ReplaceHostedContent_DoesNotExposeLightColorsFromLoadHandler()
+        {
+            RunOnSta(() =>
+            {
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                using var form = new ThemedForm { Size = new Size(400, 300) };
+                using var host = new Panel { Dock = DockStyle.Fill };
+                form.Controls.Add(host);
+                form.Show();
+                var view = ThemeManager.ReplaceHostedContent(host,
+                    () => new LightResetView(), control => control.Dock = DockStyle.Fill);
+                view.Loaded.Should().BeTrue();
+                Application.DoEvents();
+                view.LightPainted.Should().BeFalse("even a synchronous Refresh during Load must not expose designer colors");
+                view.Probe.BackColor.Should().Be(ThemeManager.Palette.Background);
+                form.Close();
+            });
+        }
+
+        private sealed class LightResetView : UserControl
+        {
+            public Panel Probe { get; } = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            public bool Loaded { get; private set; }
+            public bool LightPainted { get; private set; }
+            public LightResetView()
+            {
+                Controls.Add(Probe);
+                Probe.Paint += (_, e) =>
+                {
+                    if (e.ClipRectangle.Width > 0 && e.ClipRectangle.Height > 0 && Probe.BackColor == Color.White)
+                        LightPainted = true;
+                };
+            }
+            protected override void OnLoad(EventArgs e)
+            {
+                base.OnLoad(e);
+                Loaded = true;
+                Probe.BackColor = Color.White;
+                Probe.Refresh();
+            }
         }
 
         [Fact]
@@ -370,9 +449,10 @@ namespace ServiceBusExplorer.Tests.Forms
                 host.Visible.Should().BeTrue();
                 if (configureThrows)
                 {
-                    content.Visible.Should().BeTrue();
-                    content.Parent.Should().BeSameAs(host);
+                    content.IsDisposed.Should().BeTrue();
+                    content.Parent.Should().BeNull("a view that fails configuration must never be shown");
                 }
+                host.Controls.Count.Should().Be(0);
                 form.Close();
             });
         }
