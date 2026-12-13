@@ -159,7 +159,7 @@ namespace ServiceBusExplorer.Forms
         public MessageForm(BrokeredMessage brokeredMessage, ServiceBusHelper serviceBusHelper, WriteToLogDelegate writeToLog)
 #else
         private MessageForm(BrokeredMessage brokeredMessage, ServiceBusHelper serviceBusHelper,
-                            WriteToLogDelegate writeToLog, string queueName)
+                            WriteToLogDelegate writeToLog, string entityName, bool forTopic = false)
 #endif
             : base(deferAutoScale: true)
         {
@@ -248,7 +248,7 @@ namespace ServiceBusExplorer.Forms
             }
         }
 #else
-            ConfigurePilotEditor(queueName);
+            ConfigurePilotEditor(entityName, forTopic);
         }
 #endif
 

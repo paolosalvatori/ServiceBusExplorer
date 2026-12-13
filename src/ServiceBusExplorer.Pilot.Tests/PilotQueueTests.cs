@@ -258,6 +258,80 @@ public sealed class PilotQueueTests
         await CloseAsync(main);
     });
 
+    [Fact]
+    public Task TopicMenuBindsFreshComposerToItsOriginalTopicAndNamespace() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        main.Show();
+        var broker = new Broker();
+        var catalog = new SubscriptionCatalog { SecondTopic = "primary" };
+        await ConnectAsync(main, broker, catalog);
+        var tree = Find<TreeView>(main, "serviceBusTreeView");
+        var orders = ExpandTopic(tree, "orders");
+        var topic = ExpandTopic(tree, "primary");
+        tree.SelectedNode = orders;
+        var menu = orders.ContextMenuStrip;
+        var compose = Assert.Single(menu.Items.Cast<ToolStripItem>());
+        menu.Show(tree, orders.Bounds.Location);
+        tree.SelectedNode = topic;
+        compose.PerformClick();
+        Assert.Empty(main.OwnedForms);
+
+        tree.SelectedNode = orders;
+        var location = topic.Bounds.Location;
+        typeof(TreeView).GetMethod("OnNodeMouseClick", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(tree, new object[] { new TreeNodeMouseClickEventArgs(topic, MouseButtons.Right, 1, location.X, location.Y) });
+        Assert.Same(topic, tree.SelectedNode);
+        menu.Show(tree, location);
+        compose.PerformClick();
+        var composer = Assert.IsType<MessageForm>(Assert.Single(main.OwnedForms));
+        Assert.Equal("Compose message for topic primary", composer.Text);
+        var body = Find<MessageBodyEditor>(composer, "txtMessageText");
+        Assert.Empty(body.Text);
+        body.Text = "fresh topic body";
+        tree.SelectedNode = orders.Nodes["primary"];
+        var replacement = new Broker("next.servicebus.windows.net");
+        await ConnectAsync(main, replacement);
+        Find<Button>(composer, "btnSubmit").PerformClick();
+        Assert.Equal("primary", catalog.RequestedTopic);
+        Assert.Equal("primary", broker.LastSenderQueue);
+        Assert.Equal("fresh topic body", broker.Sent.Body.ToString());
+        Assert.Equal(1, broker.LinksOpened);
+        Assert.Equal(0, replacement.LinksOpened);
+
+        composer.Close();
+        catalog.RequestedTopic = null;
+        tree.SelectedNode = tree.Nodes[0].Nodes[0].Nodes["primary"];
+        FindActions(main).DropDownItems[0].PerformClick();
+        var queueComposer = Assert.IsType<MessageForm>(Assert.Single(main.OwnedForms));
+        Find<MessageBodyEditor>(queueComposer, "txtMessageText").Text = "fresh queue body";
+        Find<Button>(queueComposer, "btnSubmit").PerformClick();
+        Assert.Equal(2, broker.LinksOpened);
+        Assert.Equal("primary", broker.LastSenderQueue);
+        Assert.Equal("fresh queue body", broker.Sent.Body.ToString());
+        Assert.Equal(0, replacement.LinksOpened);
+        Assert.Null(replacement.Sent);
+        Assert.Null(catalog.RequestedTopic);
+        queueComposer.Close();
+        await CloseAsync(main);
+    });
+
+    [Theory]
+    [InlineData("missing", typeof(RequestFailedException))]
+    [InlineData("wrong-name", typeof(InvalidOperationException))]
+    [InlineData("session", typeof(InvalidOperationException))]
+    public async Task InvalidTopicSendNeverOpensASender(string scenario, Type error)
+    {
+        var catalog = new SubscriptionCatalog();
+        var broker = new Broker();
+        await using var connection = new DesktopServiceBusConnection(broker, catalog);
+        var message = new ServiceBusMessage("fresh");
+        if (scenario == "session") message.SessionId = "unsupported";
+        await Assert.ThrowsAsync(error, () => connection.SendToTopicAsync(scenario, message, default));
+        Assert.Equal(0, broker.LinksOpened);
+        Assert.Null(broker.Sent);
+    }
+
     private static TreeNode ExpandTopic(TreeView tree, string topic)
     {
         var topics = tree.Nodes[0].Nodes["Topics"];
@@ -735,8 +809,18 @@ public sealed class PilotQueueTests
             AsyncPageable<TopicProperties>.FromPages(new[]
             {
                 Page<TopicProperties>.FromValues(new[] { Topic("orders") }, "next", null),
-                Page<TopicProperties>.FromValues(new[] { Topic("refunds") }, null, null)
+                Page<TopicProperties>.FromValues(new[] { Topic(SecondTopic) }, null, null)
             });
+
+        internal string RequestedTopic;
+        internal string SecondTopic = "refunds";
+
+        public override Task<Response<TopicProperties>> GetTopicAsync(string topicName, CancellationToken cancellationToken = default)
+        {
+            RequestedTopic = topicName;
+            if (topicName == "missing") throw new RequestFailedException(404, "Deleted");
+            return Task.FromResult(Response.FromValue(Topic(topicName == "wrong-name" ? "other" : topicName), null));
+        }
 
         private static TopicProperties Topic(string name) => ServiceBusModelFactory.TopicProperties(name, 1024, false,
             TimeSpan.FromDays(1), TimeSpan.MaxValue, TimeSpan.FromMinutes(10), true, EntityStatus.Active, false, 256);

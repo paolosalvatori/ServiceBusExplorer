@@ -134,7 +134,26 @@ namespace ServiceBusExplorer.Helpers
         internal async Task SendAsync(string queue, ServiceBusMessage message, CancellationToken cancellationToken)
         {
             await RequireNonSessionQueueAsync(queue, cancellationToken).ConfigureAwait(false);
-            await using var sender = client.CreateSender(queue);
+            await SendValidatedAsync(queue, message, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task SendToTopicAsync(string topic, ServiceBusMessage message, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(topic);
+            if (!string.IsNullOrEmpty(message.SessionId))
+                throw new InvalidOperationException("Session sends are unavailable in the topic pilot.");
+
+            var properties = (await administration.GetTopicAsync(topic, cancellationToken).ConfigureAwait(false)).Value;
+            if (!string.Equals(properties.Name, topic, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The selected topic could not be verified.");
+
+            await SendValidatedAsync(topic, message, cancellationToken).ConfigureAwait(false);
+        }
+
+        private async Task SendValidatedAsync(string entity, ServiceBusMessage message, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var sender = client.CreateSender(entity);
             await sender.SendMessageAsync(message, cancellationToken).ConfigureAwait(false);
         }
 

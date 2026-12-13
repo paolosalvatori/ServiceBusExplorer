@@ -10,7 +10,8 @@ namespace ServiceBusExplorer.Forms
 {
     public partial class MessageForm
     {
-        private string queueName;
+        private string entityName;
+        private bool composingForTopic;
         private bool sending;
         private bool ownerClosing;
         internal bool IsSending => sending;
@@ -28,17 +29,26 @@ namespace ServiceBusExplorer.Forms
             return new MessageForm(new DesktopMessage(new ServiceBusMessage()), connection, log, queue);
         }
 
+        internal static MessageForm CreateTopicComposer(string topic, DesktopServiceBusConnection connection, WriteToLogDelegate log)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(topic);
+            ArgumentNullException.ThrowIfNull(connection);
+            return new MessageForm(new DesktopMessage(new ServiceBusMessage()), connection, log, topic, forTopic: true);
+        }
+
         internal static MessageForm CreatePeekViewer(string queue, ServiceBusReceivedMessage message, WriteToLogDelegate log) =>
             CreateViewer(queue, new DesktopMessage(message), log);
 
         internal static MessageForm CreateViewer(string queue, DesktopMessage message, WriteToLogDelegate log) =>
             new MessageForm(message, null, log, queue);
 
-        private void ConfigurePilotEditor(string queue)
+        private void ConfigurePilotEditor(string entity, bool forTopic)
         {
-            queueName = queue;
+            entityName = entity;
+            composingForTopic = forTopic;
             var composing = serviceBusHelper != null;
-            Text = composing ? $"Compose message for {queue}" : $"View message from {queue}";
+            Text = forTopic ? $"Compose message for topic {entity}" :
+                composing ? $"Compose message for {entity}" : $"View message from {entity}";
             ConfigureEditorLayout();
             cboSenderInspector.Visible = false;
             lblReceiverInspector.Visible = false;
@@ -119,8 +129,12 @@ namespace ServiceBusExplorer.Forms
             btnSubmit.Enabled = false;
             try
             {
-                await serviceBusHelper.SendAsync(queueName, CreateMessageForSend().ToServiceBusMessage(), default);
-                writeToLog($"Sent message to {queueName}.");
+                var message = CreateMessageForSend().ToServiceBusMessage();
+                if (composingForTopic)
+                    await serviceBusHelper.SendToTopicAsync(entityName, message, default);
+                else
+                    await serviceBusHelper.SendAsync(entityName, message, default);
+                writeToLog($"Sent message to {entityName}.");
             }
             catch (Exception ex) { HandleException(ex); }
             finally

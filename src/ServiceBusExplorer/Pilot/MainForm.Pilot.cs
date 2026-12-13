@@ -19,6 +19,7 @@ namespace ServiceBusExplorer.Forms
         private readonly List<string> queues = new List<string>();
         private TreeNode queueGroup;
         private IReadOnlyList<string> topics;
+        private TopicBranch topicMenuTarget;
         private SubscriptionNode subscriptionMenuTarget;
         private CancellationTokenSource subscriptionPeek;
         private readonly HashSet<Task> pendingConnectionReads = new HashSet<Task>();
@@ -76,6 +77,18 @@ namespace ServiceBusExplorer.Forms
             queueContextMenuStrip.Items.Add("Peek message", null, async (_, __) => await PeekMessageAsync());
             queueContextMenuStrip.Items.Add("Compose message", null, sendMessage_Click);
             queueContextMenuStrip.Items.Add("Create listener", null, createEntityListenerMenuItem_Click);
+            topicContextMenuStrip.Items.Clear();
+            topicContextMenuStrip.Opening += (_, e) =>
+            {
+                topicMenuTarget = serviceBusTreeView.SelectedNode as TopicBranch;
+                e.Cancel = topicMenuTarget?.Topic == null;
+            };
+            topicContextMenuStrip.Items.Add("Compose message", null, (_, __) =>
+            {
+                if (!closing && connection != null && topicMenuTarget?.Topic != null &&
+                    topicMenuTarget == serviceBusTreeView.SelectedNode)
+                    MessageForm.CreateTopicComposer(topicMenuTarget.Topic, connection, WriteToLog).Show(this);
+            });
             subscriptionContextMenuStrip.Items.Clear();
             subscriptionContextMenuStrip.Opening += (_, e) =>
             {
@@ -269,7 +282,7 @@ namespace ServiceBusExplorer.Forms
                 {
                     topics = names;
                     foreach (var topic in topics.Where(name => name.Contains(filterTreeViewTextBox.Text, StringComparison.OrdinalIgnoreCase)))
-                        branch.Nodes.Add(new TopicBranch(topic));
+                        branch.Nodes.Add(new TopicBranch(topic) { ContextMenuStrip = topicContextMenuStrip });
                 }
                 else
                 {
@@ -324,6 +337,7 @@ namespace ServiceBusExplorer.Forms
 
         private void UpdateSelection()
         {
+            topicMenuTarget = null;
             subscriptionMenuTarget = null;
             subscriptionPeek?.Cancel();
             actionsToolStripMenuItem.Enabled = !closing && connection != null && SelectedQueue != null;
