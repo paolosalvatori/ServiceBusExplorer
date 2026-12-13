@@ -69,12 +69,31 @@ namespace ServiceBusExplorer.Forms
             this.createEntraConnection = createEntraConnection;
             this.entraDiscoveryTimeout = entraDiscoveryTimeout;
             ThemeManager.RegisterComponents(components);
+            ConfigureConnectionMenu();
+            ConfigureActionsAndView();
+            ConfigureQueueMenu();
+            ConfigureTopicMenu();
+            ConfigureSubscriptionMenu();
+            ConfigureEntityNavigation();
+            ConfigureDashboard();
+            toolStripStatusLabel.Text = ".NET 10 Windows pilot";
+            UpdateSelection();
+            WriteToLog(logMessage);
+            WriteToLog("Use File > Connect with a namespace SAS connection string. Select a queue or expand Topics to peek a subscription.");
+        }
+
+        private void ConfigureConnectionMenu()
+        {
             connectUsingEntraToolStripMenuItem.Text = "Connect with Microsoft Entra";
             connectUsingEntraToolStripMenuItem.DropDownItems.Add("System browser", null, async (_, __) => await ConnectEntraAsync(false));
             connectUsingEntraToolStripMenuItem.DropDownItems.Add("Windows broker", null, async (_, __) => await ConnectEntraAsync(true));
             savedConnectionsToolStripMenuItem.Visible = false;
             logOutFromEntraToolStripMenuItem.Visible = false;
             manageArmEventHubMenuItem.Visible = false;
+        }
+
+        private void ConfigureActionsAndView()
+        {
             optionsToolStripMenuItem.Visible = false;
             linkLabelNewVersionAvailable.Visible = false;
             actionsToolStripMenuItem.DropDownItems.Clear();
@@ -84,10 +103,18 @@ namespace ServiceBusExplorer.Forms
             foreach (ThemeMode mode in Enum.GetValues(typeof(ThemeMode)))
                 theme.DropDownItems.Add(mode.ToString(), null, (_, __) => ThemeManager.SetThemeMode(mode));
             viewToolStripMenuItem.DropDownItems.Add(theme);
+        }
+
+        private void ConfigureQueueMenu()
+        {
             queueContextMenuStrip.Items.Clear();
             queueContextMenuStrip.Items.Add("Peek message", null, async (_, __) => await PeekMessageAsync());
             queueContextMenuStrip.Items.Add("Compose message", null, sendMessage_Click);
             queueContextMenuStrip.Items.Add("Create listener", null, createEntityListenerMenuItem_Click);
+        }
+
+        private void ConfigureTopicMenu()
+        {
             topicContextMenuStrip.Items.Clear();
             topicContextMenuStrip.Opening += (_, e) =>
             {
@@ -100,6 +127,10 @@ namespace ServiceBusExplorer.Forms
                     topicMenuTarget == serviceBusTreeView.SelectedNode)
                     MessageForm.CreateTopicComposer(topicMenuTarget.Topic, connection, WriteToLog).Show(this);
             });
+        }
+
+        private void ConfigureSubscriptionMenu()
+        {
             subscriptionContextMenuStrip.Items.Clear();
             subscriptionContextMenuStrip.Opening += (_, e) =>
             {
@@ -118,6 +149,10 @@ namespace ServiceBusExplorer.Forms
                 var listener = new SubscriptionListener(connection, target.Topic, target.Name);
                 ShowListener(listener, $"Listener for {target.Topic}/Subscriptions/{target.Name}", listener.ShutdownAsync);
             });
+        }
+
+        private void ConfigureEntityNavigation()
+        {
             serviceBusTreeView.AfterSelect += (_, __) => UpdateSelection();
             serviceBusTreeView.AfterExpand += async (_, e) =>
             {
@@ -131,6 +166,10 @@ namespace ServiceBusExplorer.Forms
                     await PeekMessageAsync();
                 }
             };
+        }
+
+        private void ConfigureDashboard()
+        {
             dashboardControl.OnRefreshRequested = RefreshQueuesAsync;
             dashboardControl.OnSyncWithTreeViewChanged = () => dashboardControl.ApplyFilter(filterTreeViewTextBox.Text);
             dashboardControl.OnRowSelected = dashboardControl.OnRowDoubleClicked = (name, type) =>
@@ -145,10 +184,6 @@ namespace ServiceBusExplorer.Forms
                 // Clearing SelectedNode does not raise AfterSelect.
                 UpdateSelection();
             };
-            toolStripStatusLabel.Text = ".NET 10 Windows pilot";
-            UpdateSelection();
-            WriteToLog(logMessage);
-            WriteToLog("Use File > Connect with a namespace SAS connection string. Select a queue or expand Topics to peek a subscription.");
         }
 
         public void WriteToLog(string message, bool async = true)
@@ -175,6 +210,15 @@ namespace ServiceBusExplorer.Forms
             await ConnectAsync(connectionString);
         }
 
+        internal enum SignInMethod { NamespaceSas, SystemBrowser, WindowsBroker }
+
+        private static bool IsEntraSignInFailure(SignInMethod method, Exception error)
+        {
+            if (method == SignInMethod.NamespaceSas) return false;
+            if (error is Azure.Identity.AuthenticationFailedException or Microsoft.Identity.Client.MsalException) return true;
+            return method == SignInMethod.WindowsBroker && error is (DllNotFoundException or BadImageFormatException or EntryPointNotFoundException);
+        }
+
         private sealed class EntraDiscoveryTimeoutException : TimeoutException
         {
             public EntraDiscoveryTimeoutException() : base("Microsoft Entra sign-in or queue discovery timed out. Connect again to retry.") { }
@@ -198,7 +242,7 @@ namespace ServiceBusExplorer.Forms
                     {
                         throw new EntraDiscoveryTimeoutException();
                     }
-                });
+                }, useBroker ? SignInMethod.WindowsBroker : SignInMethod.SystemBrowser);
             }
             catch (ArgumentException ex) { WriteToLog(ex.Message); }
         }
@@ -210,7 +254,8 @@ namespace ServiceBusExplorer.Forms
         }
 
         internal Task ConnectAsync(Func<DesktopServiceBusConnection> createConnection,
-            Func<DesktopServiceBusConnection, CancellationToken, Task<IReadOnlyList<string>>> discoverQueues)
+            Func<DesktopServiceBusConnection, CancellationToken, Task<IReadOnlyList<string>>> discoverQueues,
+            SignInMethod method = SignInMethod.NamespaceSas)
         {
             if (closing)
                 return Task.CompletedTask;
@@ -221,7 +266,7 @@ namespace ServiceBusExplorer.Forms
             }
             if (HasOpenConnectionWindows())
                 return Task.CompletedTask;
-            return pendingConnectionChange = SwitchConnectionAsync(createConnection, discoverQueues);
+            return pendingConnectionChange = SwitchConnectionAsync(createConnection, discoverQueues, method);
         }
 
         private bool HasOpenConnectionWindows()
@@ -232,7 +277,7 @@ namespace ServiceBusExplorer.Forms
         }
 
         private async Task SwitchConnectionAsync(Func<DesktopServiceBusConnection> createConnection,
-            Func<DesktopServiceBusConnection, CancellationToken, Task<IReadOnlyList<string>>> discoverQueues)
+            Func<DesktopServiceBusConnection, CancellationToken, Task<IReadOnlyList<string>>> discoverQueues, SignInMethod method)
         {
             DesktopServiceBusConnection release = null;
             Task[] readsToDrain = Array.Empty<Task>();
@@ -257,6 +302,15 @@ namespace ServiceBusExplorer.Forms
             catch (FormatException)
             {
                 if (!closing) WriteToLog("Enter a valid namespace SAS connection string.");
+            }
+            catch (Exception ex) when (IsEntraSignInFailure(method, ex))
+            {
+                if (!closing)
+                {
+                    var mode = method == SignInMethod.WindowsBroker ? "Windows broker" : "System browser";
+                    WriteToLog($"{mode} sign-in failed. Enter the namespace's tenant ID and choose a work or school account with access. " +
+                        "If sign-in is still blocked, ask your administrator to check consent and Conditional Access.");
+                }
             }
             catch (EntraDiscoveryTimeoutException ex) { if (!closing) WriteToLog(ex.Message); }
             catch (Azure.RequestFailedException ex)

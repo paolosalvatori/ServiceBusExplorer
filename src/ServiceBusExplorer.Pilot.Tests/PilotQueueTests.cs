@@ -40,6 +40,65 @@ public sealed class PilotQueueTests
             return new DesktopServiceBusConnection(broker, catalog);
         }, abandon ? TimeSpan.FromMilliseconds(150) : TimeSpan.FromMinutes(3));
         main.Show();
+        SubmitEntraDialog(main, choice, tenant);
+        Assert.Equal("sample-ns.servicebus.windows.net", submittedHost);
+        Assert.Equal(choice == "System browser" ? typeof(Azure.Identity.InteractiveBrowserCredentialOptions) :
+            typeof(Azure.Identity.Broker.InteractiveBrowserCredentialBrokerOptions), submittedOptions.GetType());
+        Assert.Equal(tenant.Length == 0 ? "organizations" : "ab123456-1234-1234-1234-123456789abc", submittedOptions.TenantId);
+        Assert.True(catalog.RequestToken.CanBeCanceled);
+        if (abandon)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (!broker.Disposed) await Task.Delay(10, timeout.Token);
+            Assert.True(catalog.RequestToken.IsCancellationRequested);
+            await ConnectAsync(main, new Broker());
+        }
+        Assert.NotEmpty(Find<TreeView>(main, "serviceBusTreeView").Nodes.Find("primary", true));
+        await CloseAsync(main);
+    });
+
+    [Theory]
+    [InlineData("System browser", false)]
+    [InlineData("Windows broker", false)]
+    [InlineData("Windows broker", true)]
+    public Task EntraMenuReportsSignInGuidanceWithoutExceptionDetails(string choice, bool nativeFailure) => OnDesktopThread(async () =>
+    {
+        var broker = new Broker();
+        using var main = new MainForm(null, (_, _) =>
+        {
+            if (nativeFailure) throw new DllNotFoundException("private native library path");
+            return new DesktopServiceBusConnection(broker, new FailingEntraCatalog());
+        }, TimeSpan.FromMinutes(3));
+        main.Show();
+        SubmitEntraDialog(main, choice, "");
+        var messages = Find<ListBox>(main, "lstLog").Items.Cast<string>().ToArray();
+        Assert.Equal(choice + " sign-in failed. Enter the namespace's tenant ID and choose a work or school account with access. " +
+            "If sign-in is still blocked, ask your administrator to check consent and Conditional Access.", messages.Last());
+        Assert.DoesNotContain(messages, message => message.Contains("private"));
+        if (!nativeFailure) Assert.True(broker.Disposed);
+        await CloseAsync(main);
+    });
+
+    [Fact]
+    public Task SasConnectionKeepsItsOwnErrorHandling() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        main.Show();
+        var broker = new Broker();
+        await ConnectAsync(main, broker, new FailingEntraCatalog());
+        Assert.Equal("Connection failed (AuthenticationFailedException).", Find<ListBox>(main, "lstLog").Items.Cast<string>().Last());
+        Assert.True(broker.Disposed);
+        await CloseAsync(main);
+    });
+
+    private sealed class FailingEntraCatalog : QueueCatalog
+    {
+        public override AsyncPageable<QueueProperties> GetQueuesAsync(CancellationToken cancellationToken = default) =>
+            throw new Azure.Identity.AuthenticationFailedException("private account and token", new Exception("private credential"));
+    }
+
+    private static void SubmitEntraDialog(MainForm main, string choice, string tenant)
+    {
         Exception dialogError = null;
         main.BeginInvoke(new Action(() =>
         {
@@ -59,21 +118,7 @@ public sealed class PilotQueueTests
         var entra = (ToolStripMenuItem)file.DropDownItems["connectUsingEntraToolStripMenuItem"];
         entra.DropDownItems.Cast<ToolStripItem>().Single(item => item.Text == choice).PerformClick();
         Assert.Null(dialogError);
-        Assert.Equal("sample-ns.servicebus.windows.net", submittedHost);
-        Assert.Equal(choice == "System browser" ? typeof(Azure.Identity.InteractiveBrowserCredentialOptions) :
-            typeof(Azure.Identity.Broker.InteractiveBrowserCredentialBrokerOptions), submittedOptions.GetType());
-        Assert.Equal(tenant.Length == 0 ? "organizations" : "ab123456-1234-1234-1234-123456789abc", submittedOptions.TenantId);
-        Assert.True(catalog.RequestToken.CanBeCanceled);
-        if (abandon)
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            while (!broker.Disposed) await Task.Delay(10, timeout.Token);
-            Assert.True(catalog.RequestToken.IsCancellationRequested);
-            await ConnectAsync(main, new Broker());
-        }
-        Assert.NotEmpty(Find<TreeView>(main, "serviceBusTreeView").Nodes.Find("primary", true));
-        await CloseAsync(main);
-    });
+    }
 
     private sealed class EntraCatalog(bool abandon) : QueueCatalog
     {
