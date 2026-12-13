@@ -14,6 +14,7 @@ public class PilotEntraTests
         var options = DesktopEntraConnection.CredentialOptions("", false, IntPtr.Zero);
         Assert.IsType<InteractiveBrowserCredentialOptions>(options);
         Assert.Equal("organizations", options.TenantId);
+        Assert.IsType<DesktopBrowserCredential>(DesktopEntraConnection.CreateCredential(options));
         Assert.Equal("sample-ns.servicebus.windows.net", DesktopEntraConnection.NamespaceHost("sample-ns"));
         foreach (var length in new[] { 6, 50 })
         {
@@ -58,5 +59,6 @@ public class PilotEntraTests
         var options = DesktopEntraConnection.CredentialOptions(tenant, true, new IntPtr(42));
         Assert.IsType<InteractiveBrowserCredentialBrokerOptions>(options);
         Assert.Equal(tenant, options.TenantId);
+        Assert.IsType<InteractiveBrowserCredential>(DesktopEntraConnection.CreateCredential(options));
     }
 }

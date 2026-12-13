@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Azure.Core;
 using Azure.Identity;
 using Azure.Identity.Broker;
 using Azure.Messaging.ServiceBus;
@@ -66,9 +67,14 @@ namespace ServiceBusExplorer.Helpers
             }
         }
 
+        internal static TokenCredential CreateCredential(InteractiveBrowserCredentialOptions options) =>
+            options is InteractiveBrowserCredentialBrokerOptions
+                ? new InteractiveBrowserCredential(options)
+                : new DesktopBrowserCredential(options);
+
         internal static DesktopServiceBusConnection Create(string host, InteractiveBrowserCredentialOptions options)
         {
-            var credential = new InteractiveBrowserCredential(options);
+            var credential = CreateCredential(options);
             return new DesktopServiceBusConnection(new ServiceBusClient(host, credential), new ServiceBusAdministrationClient(host, credential));
         }
     }

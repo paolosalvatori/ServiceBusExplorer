@@ -13,6 +13,12 @@ dotnet test src/ServiceBusExplorer.Pilot.Tests -c Release
 
 Start `src/ServiceBusExplorer/bin/Pilot/Release/net10.0-windows/win-x64/ServiceBusExplorer.exe`. The pilot app and its Common library use separate `bin/Pilot` and `obj/Pilot` directories. The production Framework app still builds to `src/ServiceBusExplorer/bin/Release/ServiceBusExplorer.exe`.
 
+## Connect with Microsoft Entra
+
+Choose **File → Connect with Microsoft Entra → System browser**. Enter the public Azure namespace name without its domain and, optionally, the tenant ID. Select a work or school account that can list queues and read messages.
+
+To verify sign-in, open **Peek message** on a non-session queue, then peek again. Both reads should use the account selected at connection without another account picker. The pilot keeps the sign-in in memory for that connection. Queue discovery still supports Continuous Access Evaluation (CAE), so Entra can require further verification when policy or session state changes.
+
 ## Queue workflow
 
 1. Choose **File → Connect** and enter a Service Bus namespace connection string with a SAS key name and key. The SAS policy needs **Manage** for queue discovery and validation and **Send** and **Listen** for messaging.
