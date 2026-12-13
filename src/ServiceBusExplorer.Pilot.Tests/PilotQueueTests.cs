@@ -55,6 +55,220 @@ public sealed class PilotQueueTests
     }
 
     [Fact]
+    public async Task DiscoversAllTopicPagesAndPeeksOnlyTheRequestedNonSessionSubscription()
+    {
+        var broker = new Broker();
+        await using var connection = new DesktopServiceBusConnection(broker, new SubscriptionCatalog());
+        Assert.Equal(new[] { "orders", "refunds" }, await connection.GetTopicsAsync(default));
+        Assert.Equal(new[] { "shared", "primary" }, await connection.GetSubscriptionsAsync("refunds", default));
+
+        var message = await connection.PeekMessageAsync("refunds", "primary", default);
+
+        Assert.Same(broker.Receiver.Message, message);
+        Assert.Equal(("refunds", "primary"), Assert.Single(broker.Subscriptions));
+        Assert.Equal(1, broker.LinksOpened);
+        Assert.Equal(1, broker.Receiver.Peeks);
+        Assert.Equal(1, broker.Receiver.Disposals);
+        Assert.Equal(0, broker.Receiver.Completions);
+    }
+
+    [Theory]
+    [InlineData("session", typeof(InvalidOperationException))]
+    [InlineData("other-topic", typeof(InvalidOperationException))]
+    [InlineData("other-name", typeof(InvalidOperationException))]
+    [InlineData("deleted", typeof(RequestFailedException))]
+    public async Task RevalidatesDiscoveredSubscriptionBeforeOpeningReceiver(string change, Type expectedError)
+    {
+        var broker = new Broker();
+        var catalog = new SubscriptionCatalog();
+        await using var connection = new DesktopServiceBusConnection(broker, catalog);
+        Assert.Contains("shared", await connection.GetSubscriptionsAsync("orders", default));
+
+        catalog.Lookup = (topic, name) => change switch
+        {
+            "session" => Subscription(topic, name, requiresSession: true),
+            "other-topic" => Subscription("refunds", name),
+            "other-name" => Subscription(topic, "primary"),
+            _ => throw new RequestFailedException(404, "Deleted")
+        };
+
+        await Assert.ThrowsAsync(expectedError, () => connection.PeekMessageAsync("orders", "shared", default));
+        Assert.Equal(0, broker.LinksOpened);
+    }
+
+    [Fact]
+    public Task SubscriptionMenuPeeksTheSelectedTopicAndNeverOffersQueueActions() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        var broker = new Broker();
+        main.Show();
+        await ConnectAsync(main, broker, new SubscriptionCatalog());
+        var tree = Find<TreeView>(main, "serviceBusTreeView");
+        tree.SelectedNode = tree.Nodes[0].Nodes[0].Nodes["primary"];
+        Assert.True(FindActions(main).Enabled);
+        var orders = ExpandTopic(tree, "orders");
+        tree.SelectedNode = orders;
+        await main.PeekMessageAsync();
+        Assert.Empty(main.OwnedForms);
+        Assert.False(FindActions(main).Enabled);
+        tree.SelectedNode = orders.Nodes["shared"];
+        var menu = tree.SelectedNode.ContextMenuStrip;
+        Assert.Equal("Peek message", Assert.Single(menu.Items.Cast<ToolStripItem>()).Text);
+        menu.Show(tree, tree.SelectedNode.Bounds.Location);
+        var refunds = ExpandTopic(tree, "refunds");
+        tree.SelectedNode = refunds.Nodes["shared"];
+        tree.SelectedNode = orders.Nodes["shared"];
+        menu.Items[0].PerformClick();
+        Assert.Equal(0, broker.LinksOpened);
+
+        tree.SelectedNode = refunds.Nodes["shared"];
+        Assert.False(FindActions(main).Enabled);
+        menu.Show(tree, tree.SelectedNode.Bounds.Location);
+        menu.Items[0].PerformClick();
+        var viewer = Assert.IsType<MessageForm>(Assert.Single(main.OwnedForms));
+        Assert.Equal("View message from refunds/Subscriptions/shared", viewer.Text);
+        Assert.True(Find<MessageBodyEditor>(viewer, "txtMessageText").ReadOnly);
+        Assert.False(Find<Label>(viewer, "legend").Visible);
+        Assert.False(Find<Button>(viewer, "btnSubmit").Visible);
+        Assert.Throws<InvalidOperationException>(() => viewer.CreateMessageForSend());
+        Assert.Equal(("refunds", "shared"), Assert.Single(broker.Subscriptions));
+        Assert.Equal(1, broker.Receiver.Peeks);
+        Assert.Equal(0, broker.Receiver.Completions);
+        Assert.Null(broker.Sent);
+        Assert.Null(broker.Processor);
+        viewer.Close();
+
+        var primary = refunds.Nodes["primary"];
+        typeof(TreeView).GetMethod("OnNodeMouseDoubleClick", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(tree, new object[] { new TreeNodeMouseClickEventArgs(primary, MouseButtons.Left, 2, 0, 0) });
+        Assert.Equal(("refunds", "primary"), broker.Subscriptions.Last());
+        Assert.Equal("View message from refunds/Subscriptions/primary", Assert.Single(main.OwnedForms).Text);
+        main.OwnedForms[0].Close();
+
+        Find<DashboardControl>(main, "dashboardControl").OnRowSelected("primary", "Queue");
+        Assert.Same(tree.Nodes[0].Nodes[0].Nodes["primary"], tree.SelectedNode);
+        Assert.True(FindActions(main).Enabled);
+        await CloseAsync(main);
+    });
+
+    [Fact]
+    public Task ChangingTopicsDuringValidationDoesNotOpenThePreviousSubscription() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        var broker = new Broker();
+        var validation = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var catalog = new SubscriptionCatalog { ValidationGate = validation.Task };
+        main.Show();
+        await ConnectAsync(main, broker, catalog);
+        var tree = Find<TreeView>(main, "serviceBusTreeView");
+        tree.SelectedNode = ExpandTopic(tree, "orders").Nodes["shared"];
+        var first = main.PeekMessageAsync();
+        Assert.False(first.IsCompleted);
+        tree.SelectedNode = ExpandTopic(tree, "refunds").Nodes["shared"];
+        validation.SetResult();
+        await first;
+        Assert.Empty(main.OwnedForms);
+        Assert.Equal(0, broker.LinksOpened);
+        await main.PeekMessageAsync();
+        Assert.Equal(("refunds", "shared"), Assert.Single(broker.Subscriptions));
+        Assert.Single(main.OwnedForms).Close();
+        await CloseAsync(main);
+    });
+
+    [Fact]
+    public Task SwitchingNamespacesDiscardsPendingSubscriptionPeekEvenWithIdenticalNames() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        var previous = new Broker();
+        var replacement = new Broker("next.servicebus.windows.net");
+        var finishPeek = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        previous.Receiver.PeekGate = () => finishPeek.Task;
+        main.Show();
+        await ConnectAsync(main, previous, new SubscriptionCatalog());
+        var tree = Find<TreeView>(main, "serviceBusTreeView");
+        tree.SelectedNode = ExpandTopic(tree, "orders").Nodes["shared"];
+        var peek = main.PeekMessageAsync();
+        Assert.Equal(1, previous.Receiver.Peeks);
+
+        var switching = ConnectAsync(main, replacement, new SubscriptionCatalog());
+        Assert.False(previous.Disposed);
+        Assert.Equal(replacement.FullyQualifiedNamespace, tree.Nodes[0].Text);
+        await main.PeekMessageAsync();
+        Assert.Equal(0, replacement.LinksOpened);
+        tree.SelectedNode = ExpandTopic(tree, "orders").Nodes["shared"];
+        finishPeek.SetResult();
+        await Task.WhenAll(switching, peek);
+        Assert.True(previous.Disposed);
+        Assert.Empty(main.OwnedForms);
+        await main.PeekMessageAsync();
+        Assert.Equal(("orders", "shared"), Assert.Single(replacement.Subscriptions));
+        Assert.Equal(1, previous.LinksOpened);
+        Assert.Single(main.OwnedForms).Close();
+        await CloseAsync(main);
+    });
+
+    [Fact]
+    public Task PendingSubscriptionDiscoveryCannotPopulateTheReplacementNamespace() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        var pending = new TaskCompletionSource<AsyncPageable<SubscriptionProperties>>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var previous = new Broker();
+        var catalog = new SubscriptionCatalog { Discovery = () => pending.Task };
+        main.Show();
+        await ConnectAsync(main, previous, catalog);
+        var tree = Find<TreeView>(main, "serviceBusTreeView");
+        var topics = tree.Nodes[0].Nodes["Topics"];
+        topics.Expand();
+        topics.Nodes["orders"].Expand();
+
+        var switching = ConnectAsync(main, new Broker("next.servicebus.windows.net"), new SubscriptionCatalog());
+        Assert.False(previous.Disposed);
+        var orders = ExpandTopic(tree, "orders");
+        tree.SelectedNode = orders.Nodes["shared"];
+        pending.SetResult(AsyncPageable<SubscriptionProperties>.FromPages(new[]
+        {
+            Page<SubscriptionProperties>.FromValues(new[] { Subscription("orders", "previous-only") }, null, null)
+        }));
+        await switching;
+        Assert.True(previous.Disposed);
+        Assert.Same(orders.Nodes["shared"], tree.SelectedNode);
+        Assert.Null(orders.Nodes["previous-only"]);
+        await CloseAsync(main);
+    });
+
+    [Fact]
+    public Task UnavailableTopicDiscoveryLeavesQueueActionsUsable() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        var broker = new Broker();
+        var catalog = new QueueCatalog();
+        main.Show();
+        await ConnectAsync(main, broker, catalog);
+        var tree = Find<TreeView>(main, "serviceBusTreeView");
+        Assert.Equal(0, catalog.TopicRequests);
+        tree.Nodes[0].Nodes["Topics"].Expand();
+        Assert.Equal(1, catalog.TopicRequests);
+        tree.SelectedNode = tree.Nodes[0].Nodes[0].Nodes["primary"];
+        Assert.True(FindActions(main).Enabled);
+        await main.PeekMessageAsync();
+        Assert.Equal(1, broker.Receiver.Peeks);
+        Assert.Empty(broker.Subscriptions);
+        Assert.Single(main.OwnedForms).Close();
+        await CloseAsync(main);
+    });
+
+    private static TreeNode ExpandTopic(TreeView tree, string topic)
+    {
+        var topics = tree.Nodes[0].Nodes["Topics"];
+        topics.Expand();
+        var branch = topics.Nodes[topic];
+        branch.Expand();
+        Assert.Equal(new[] { "shared", "primary" }, branch.Nodes.Cast<TreeNode>().Select(node => node.Text));
+        return branch;
+    }
+
+    [Fact]
     public Task DisconnectedAndRootSelectionsCannotOpenMessageWindows() => OnDesktopThread(async () =>
     {
         using var main = new MainForm(null);
@@ -110,6 +324,7 @@ public sealed class PilotQueueTests
         Assert.Equal(DockStyle.Fill, details.Dock);
         Assert.True(details.Width >= 300, "The default properties panel should fit long property names.");
         Assert.False(editor.ReadOnly);
+        Assert.True(Find<Label>(composer, "legend").Visible);
         Assert.False(Find<CheckBox>(composer, "chkAutoindent").Enabled);
         editor.Text = "fresh";
         tree.SelectedNode = queues["secondary"];
@@ -463,8 +678,8 @@ public sealed class PilotQueueTests
     private static ToolStripMenuItem FindActions(Form form) =>
         Assert.IsType<ToolStripMenuItem>(Assert.Single(form.Controls.OfType<MenuStrip>()).Items["actionsToolStripMenuItem"]);
 
-    private static Task ConnectAsync(MainForm main, Broker broker) =>
-        main.ConnectAsync(() => new DesktopServiceBusConnection(broker, new QueueCatalog()),
+    private static Task ConnectAsync(MainForm main, Broker broker, QueueCatalog catalog = null) =>
+        main.ConnectAsync(() => new DesktopServiceBusConnection(broker, catalog ?? new QueueCatalog()),
             (connection, token) => connection.GetQueuesAsync(token));
 
     private static async Task<(Form Window, ListenerControl Listener)> OpenListenerAsync(MainForm main, Broker broker)
@@ -506,8 +721,56 @@ public sealed class PilotQueueTests
         return completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
-    private sealed class QueueCatalog : ServiceBusAdministrationClient
+    private static SubscriptionProperties Subscription(string topic, string name, bool requiresSession = false) =>
+        ServiceBusModelFactory.SubscriptionProperties(topic, name, TimeSpan.FromMinutes(1), requiresSession,
+            TimeSpan.FromDays(1), TimeSpan.MaxValue, false, 10, true, EntityStatus.Active, null, null, "");
+
+    private sealed class SubscriptionCatalog : QueueCatalog
     {
+        internal Func<string, string, SubscriptionProperties> Lookup = (topic, name) => Subscription(topic, name);
+        internal Task ValidationGate = Task.CompletedTask;
+        internal Func<Task<AsyncPageable<SubscriptionProperties>>> Discovery;
+
+        public override AsyncPageable<TopicProperties> GetTopicsAsync(CancellationToken cancellationToken = default) =>
+            AsyncPageable<TopicProperties>.FromPages(new[]
+            {
+                Page<TopicProperties>.FromValues(new[] { Topic("orders") }, "next", null),
+                Page<TopicProperties>.FromValues(new[] { Topic("refunds") }, null, null)
+            });
+
+        private static TopicProperties Topic(string name) => ServiceBusModelFactory.TopicProperties(name, 1024, false,
+            TimeSpan.FromDays(1), TimeSpan.MaxValue, TimeSpan.FromMinutes(10), true, EntityStatus.Active, false, 256);
+
+        public override AsyncPageable<SubscriptionProperties> GetSubscriptionsAsync(string topicName,
+            CancellationToken cancellationToken = default)
+        {
+            if (Discovery != null) return new DeferredPages<SubscriptionProperties>(Discovery);
+            return AsyncPageable<SubscriptionProperties>.FromPages(new[]
+            {
+                Page<SubscriptionProperties>.FromValues(new[] { Subscription(topicName, "shared"),
+                    Subscription(topicName, "session", requiresSession: true) }, "next", null),
+                Page<SubscriptionProperties>.FromValues(new[] { Subscription("other", "unrelated"),
+                    Subscription(topicName, "primary") }, null, null)
+            });
+        }
+
+        public override async Task<Response<SubscriptionProperties>> GetSubscriptionAsync(string topicName,
+            string subscriptionName, CancellationToken cancellationToken = default)
+        {
+            await ValidationGate;
+            return Response.FromValue(Lookup(topicName, subscriptionName), null);
+        }
+    }
+
+    private class QueueCatalog : ServiceBusAdministrationClient
+    {
+        internal int TopicRequests;
+        public override AsyncPageable<TopicProperties> GetTopicsAsync(CancellationToken cancellationToken = default)
+        {
+            TopicRequests++;
+            throw new RequestFailedException(403, "Forbidden");
+        }
+
         internal Func<Task> QueueGate;
         internal Func<Task<AsyncPageable<QueueRuntimeProperties>>> RuntimeProperties;
         public override AsyncPageable<QueueProperties> GetQueuesAsync(CancellationToken cancellationToken = default) =>
@@ -517,7 +780,7 @@ public sealed class PilotQueueTests
         public override AsyncPageable<QueueRuntimeProperties> GetQueuesRuntimePropertiesAsync(CancellationToken cancellationToken = default) =>
             RuntimeProperties == null
                 ? AsyncPageable<QueueRuntimeProperties>.FromPages(Array.Empty<Page<QueueRuntimeProperties>>())
-                : new DeferredRuntimeProperties(RuntimeProperties);
+                : new DeferredPages<QueueRuntimeProperties>(RuntimeProperties);
 
         public override async Task<Response<QueueProperties>> GetQueueAsync(string name, CancellationToken cancellationToken = default)
         {
@@ -530,10 +793,9 @@ public sealed class PilotQueueTests
             };
         }
 
-        private sealed class DeferredRuntimeProperties(Func<Task<AsyncPageable<QueueRuntimeProperties>>> getPages)
-            : AsyncPageable<QueueRuntimeProperties>
+        protected sealed class DeferredPages<T>(Func<Task<AsyncPageable<T>>> getPages) : AsyncPageable<T>
         {
-            public override async IAsyncEnumerable<Page<QueueRuntimeProperties>> AsPages(
+            public override async IAsyncEnumerable<Page<T>> AsPages(
                 string continuationToken = null, int? pageSizeHint = null)
             {
                 await foreach (var page in (await getPages()).AsPages(continuationToken, pageSizeHint))
@@ -546,7 +808,7 @@ public sealed class PilotQueueTests
             TimeSpan.FromMinutes(10), 10, true, EntityStatus.Active, null, null, userMetadata: "", enablePartitioning: false);
     }
 
-    private sealed class Broker : ServiceBusClient
+    private sealed class Broker(string host = "pilot.servicebus.windows.net") : ServiceBusClient
     {
         internal readonly RecordingReceiver Receiver = new();
         internal ServiceBusMessage Sent;
@@ -558,7 +820,16 @@ public sealed class PilotQueueTests
         internal bool Disposed;
         internal Func<Task> SendGate;
 
-        public override string FullyQualifiedNamespace => "pilot.servicebus.windows.net";
+        internal readonly List<(string Topic, string Subscription)> Subscriptions = new();
+
+        public override string FullyQualifiedNamespace => host;
+
+        public override ServiceBusReceiver CreateReceiver(string topicName, string subscriptionName)
+        {
+            LinksOpened++;
+            Subscriptions.Add((topicName, subscriptionName));
+            return Receiver;
+        }
 
         public override ServiceBusReceiver CreateReceiver(string queueName)
         {
@@ -609,6 +880,7 @@ public sealed class PilotQueueTests
             properties: new Dictionary<string, object> { ["fixture-property"] = "not for the composer" });
         internal Func<Task> PeekGate;
         internal int Peeks;
+        internal int Disposals;
         internal int Completions;
         internal ServiceBusReceivedMessage Completed;
 
@@ -627,7 +899,11 @@ public sealed class PilotQueueTests
             return Task.CompletedTask;
         }
 
-        public override ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        public override ValueTask DisposeAsync()
+        {
+            Disposals++;
+            return ValueTask.CompletedTask;
+        }
     }
 
     private sealed class RecordingProcessor : ServiceBusProcessor

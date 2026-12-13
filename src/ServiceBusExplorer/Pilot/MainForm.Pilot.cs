@@ -17,6 +17,10 @@ namespace ServiceBusExplorer.Forms
         private DesktopServiceBusConnection connection;
         private readonly CancellationTokenSource lifetime = new CancellationTokenSource();
         private readonly List<string> queues = new List<string>();
+        private TreeNode queueGroup;
+        private IReadOnlyList<string> topics;
+        private SubscriptionNode subscriptionMenuTarget;
+        private CancellationTokenSource subscriptionPeek;
         private readonly HashSet<Task> pendingConnectionReads = new HashSet<Task>();
         private Task pendingConnectionChange = Task.CompletedTask;
         private bool closing;
@@ -25,6 +29,32 @@ namespace ServiceBusExplorer.Forms
         public static MainForm SingletonMainForm => mainSingletonMainForm;
         public BodyType MessageBodyType => BodyType.String;
         private string SelectedQueue => serviceBusTreeView.SelectedNode?.Tag as string;
+
+        private sealed class TopicBranch : TreeNode
+        {
+            public string Topic { get; }
+            public bool LoadStarted { get; set; }
+
+            public TopicBranch(string topic = null) : base(topic ?? "Topics")
+            {
+                Topic = topic;
+                Name = Text;
+                ImageKey = SelectedImageKey = topic == null ? "Topic.ico" : "Class.ico";
+                Nodes.Add("Loading…");
+            }
+        }
+
+        private sealed class SubscriptionNode : TreeNode
+        {
+            public string Topic { get; }
+
+            public SubscriptionNode(string topic, string subscription) : base(subscription)
+            {
+                Topic = topic;
+                Name = subscription;
+                ImageKey = SelectedImageKey = "UserInfo.ico";
+            }
+        }
 
         public MainForm(string logMessage) : this()
         {
@@ -44,12 +74,27 @@ namespace ServiceBusExplorer.Forms
             viewToolStripMenuItem.DropDownItems.Add(theme);
             queueContextMenuStrip.Items.Clear();
             queueContextMenuStrip.Items.Add("Peek message", null, async (_, __) => await PeekMessageAsync());
-            serviceBusTreeView.AfterSelect += (_, __) => UpdateQueueActions();
             queueContextMenuStrip.Items.Add("Compose message", null, sendMessage_Click);
             queueContextMenuStrip.Items.Add("Create listener", null, createEntityListenerMenuItem_Click);
+            subscriptionContextMenuStrip.Items.Clear();
+            subscriptionContextMenuStrip.Opening += (_, e) =>
+            {
+                subscriptionMenuTarget = serviceBusTreeView.SelectedNode as SubscriptionNode;
+                e.Cancel = subscriptionMenuTarget == null;
+            };
+            subscriptionContextMenuStrip.Items.Add("Peek message", null, async (_, __) =>
+            {
+                if (subscriptionMenuTarget != null && subscriptionMenuTarget == serviceBusTreeView.SelectedNode)
+                    await PeekMessageAsync();
+            });
+            serviceBusTreeView.AfterSelect += (_, __) => UpdateSelection();
+            serviceBusTreeView.AfterExpand += async (_, e) =>
+            {
+                if (e.Node is TopicBranch branch) await LoadBranchAsync(branch);
+            };
             serviceBusTreeView.NodeMouseDoubleClick += async (_, e) =>
             {
-                if (e.Node.Tag is string)
+                if (e.Node.TreeView == serviceBusTreeView && (e.Node.Tag is string || e.Node is SubscriptionNode))
                 {
                     serviceBusTreeView.SelectedNode = e.Node;
                     await PeekMessageAsync();
@@ -59,20 +104,20 @@ namespace ServiceBusExplorer.Forms
             dashboardControl.OnSyncWithTreeViewChanged = () => dashboardControl.ApplyFilter(filterTreeViewTextBox.Text);
             dashboardControl.OnRowSelected = dashboardControl.OnRowDoubleClicked = (name, type) =>
             {
-                var node = serviceBusTreeView.Nodes.Find(name, true).FirstOrDefault();
+                var node = queueGroup?.Nodes[name];
                 if (node == null && !string.IsNullOrEmpty(filterTreeViewTextBox.Text))
                 {
                     filterTreeViewTextBox.Text = string.Empty;
-                    node = serviceBusTreeView.Nodes.Find(name, true).FirstOrDefault();
+                    node = queueGroup?.Nodes[name];
                 }
                 serviceBusTreeView.SelectedNode = node;
                 // Clearing SelectedNode does not raise AfterSelect.
-                UpdateQueueActions();
+                UpdateSelection();
             };
             toolStripStatusLabel.Text = ".NET 10 Windows pilot";
-            UpdateQueueActions();
+            UpdateSelection();
             WriteToLog(logMessage);
-            WriteToLog("Use File > Connect with a namespace SAS connection string, then select a non-session queue.");
+            WriteToLog("Use File > Connect with a namespace SAS connection string. Select a queue or expand Topics to peek a subscription.");
         }
 
         public void WriteToLog(string message, bool async = true)
@@ -143,7 +188,7 @@ namespace ServiceBusExplorer.Forms
                 connection = candidate;
                 serviceBusTreeView.SelectedNode = null;
                 dashboardControl.ShowQueues(Array.Empty<Azure.Messaging.ServiceBus.Administration.QueueRuntimeProperties>(), filterTreeViewTextBox.Text);
-                ShowQueueTree(names);
+                ShowEntityTree(names);
                 await RefreshDashboardAsync();
             }
             catch (ArgumentException)
@@ -173,12 +218,12 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
-        private void ShowQueueTree(IEnumerable<string> names)
+        private void ShowEntityTree(IEnumerable<string> names)
         {
+            topics = null;
             queues.Clear();
             queues.AddRange(names);
             filterTreeViewTextBox_TextChanged(this, EventArgs.Empty);
-            UpdateQueueActions();
             SetTitle(connection.FullyQualifiedNamespace, "Service Bus");
         }
 
@@ -191,15 +236,55 @@ namespace ServiceBusExplorer.Forms
             {
                 serviceBusTreeView.Nodes.Clear();
                 var root = serviceBusTreeView.Nodes.Add(connection.FullyQualifiedNamespace);
-                var group = root.Nodes.Add("Queues");
+                queueGroup = root.Nodes.Add("Queues");
                 foreach (string queue in queues.Where(name => name.Contains(filterTreeViewTextBox.Text, StringComparison.OrdinalIgnoreCase)))
-                    group.Nodes.Add(new TreeNode(queue) { Name = queue, Tag = queue, ContextMenuStrip = queueContextMenuStrip });
-                root.ExpandAll();
-                if (selected != null) serviceBusTreeView.SelectedNode = group.Nodes[selected];
-                UpdateQueueActions();
+                    queueGroup.Nodes.Add(new TreeNode(queue) { Name = queue, Tag = queue, ContextMenuStrip = queueContextMenuStrip });
+                var topicGroup = new TopicBranch();
+                root.Nodes.Add(topicGroup);
+                root.Expand();
+                queueGroup.Expand();
+                if (topics != null) topicGroup.Expand();
+                if (selected != null) serviceBusTreeView.SelectedNode = queueGroup.Nodes[selected];
+                UpdateSelection();
                 dashboardControl.ApplyFilter(filterTreeViewTextBox.Text);
             }
             finally { serviceBusTreeView.EndUpdate(); }
+        }
+
+        private async Task LoadBranchAsync(TopicBranch branch)
+        {
+            if (closing || branch.LoadStarted) return;
+            branch.LoadStarted = true;
+            var current = connection;
+            var loading = branch.Nodes[0];
+            loading.Text = "Loading…";
+            try
+            {
+                var names = branch.Topic == null
+                    ? topics ?? await TrackConnectionReadAsync(current.GetTopicsAsync(lifetime.Token))
+                    : await TrackConnectionReadAsync(current.GetSubscriptionsAsync(branch.Topic, lifetime.Token));
+                if (closing || current != connection || branch.TreeView != serviceBusTreeView) return;
+
+                if (branch.Topic == null)
+                {
+                    topics = names;
+                    foreach (var topic in topics.Where(name => name.Contains(filterTreeViewTextBox.Text, StringComparison.OrdinalIgnoreCase)))
+                        branch.Nodes.Add(new TopicBranch(topic));
+                }
+                else
+                {
+                    foreach (var name in names)
+                        branch.Nodes.Add(new SubscriptionNode(branch.Topic, name) { ContextMenuStrip = subscriptionContextMenuStrip });
+                }
+                loading.Remove();
+            }
+            catch (Exception ex)
+            {
+                if (closing || current != connection || branch.TreeView != serviceBusTreeView) return;
+                branch.LoadStarted = false;
+                loading.Text = "Collapse and expand to retry";
+                WriteToLog($"Could not load {(branch.Topic == null ? "topics" : "subscriptions")} ({ex.GetType().Name}).");
+            }
         }
 
         private async Task<T> TrackConnectionReadAsync<T>(Task<T> read)
@@ -228,7 +313,7 @@ namespace ServiceBusExplorer.Forms
             try
             {
                 var names = await TrackConnectionReadAsync(current.GetQueuesAsync(lifetime.Token));
-                if (!closing && current == connection) { ShowQueueTree(names); await RefreshDashboardAsync(); }
+                if (!closing && current == connection) { ShowEntityTree(names); await RefreshDashboardAsync(); }
             }
             catch (Exception ex) { if (!closing && current == connection) HandleException(ex); }
         }
@@ -237,24 +322,56 @@ namespace ServiceBusExplorer.Forms
         private async void refreshEntityMenuItem_Click(object sender, EventArgs e) => await RefreshQueuesAsync();
         private void serviceBusTreeView_NodeMouseClick(object sender, TreeNodeMouseClickEventArgs e) => serviceBusTreeView.SelectedNode = e.Node;
 
-        private void UpdateQueueActions()
+        private void UpdateSelection()
         {
+            subscriptionMenuTarget = null;
+            subscriptionPeek?.Cancel();
             actionsToolStripMenuItem.Enabled = !closing && connection != null && SelectedQueue != null;
         }
 
         internal async Task PeekMessageAsync()
         {
             var current = connection;
+            if (closing || current == null) return;
+            if (serviceBusTreeView.SelectedNode is SubscriptionNode subscription)
+            {
+                await PeekSubscriptionAsync(current, subscription);
+                return;
+            }
             var queue = SelectedQueue;
-            if (closing || current == null || queue == null) return;
+            if (queue == null) return;
             try
             {
                 var message = await TrackConnectionReadAsync(current.PeekMessageAsync(queue, lifetime.Token));
-                if (closing || current != connection) return;
+                if (closing || current != connection || queue != SelectedQueue) return;
                 if (message == null) WriteToLog($"Queue {queue} has no messages to peek.");
                 else MessageForm.CreatePeekViewer(queue, message, WriteToLog).Show(this);
             }
-            catch (Exception ex) { if (!closing && current == connection) HandleException(ex); }
+            catch (Exception ex) { if (!closing && current == connection && queue == SelectedQueue) HandleException(ex); }
+        }
+
+        private async Task PeekSubscriptionAsync(DesktopServiceBusConnection current, SubscriptionNode subscription)
+        {
+            subscriptionPeek?.Cancel();
+            using var peek = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+            subscriptionPeek = peek;
+            var path = $"{subscription.Topic}/Subscriptions/{subscription.Name}";
+            try
+            {
+                var message = await TrackConnectionReadAsync(current.PeekMessageAsync(subscription.Topic, subscription.Name, peek.Token));
+                if (peek.IsCancellationRequested || current != connection || subscription != serviceBusTreeView.SelectedNode) return;
+                if (message == null) WriteToLog($"Subscription {path} has no messages to peek.");
+                else MessageForm.CreatePeekViewer(path, message, WriteToLog).Show(this);
+            }
+            catch (Exception ex)
+            {
+                if (!peek.IsCancellationRequested && current == connection && subscription == serviceBusTreeView.SelectedNode)
+                    WriteToLog($"Could not peek subscription {path} ({ex.GetType().Name}).");
+            }
+            finally
+            {
+                if (subscriptionPeek == peek) subscriptionPeek = null;
+            }
         }
 
         private void sendMessage_Click(object sender, EventArgs e)
@@ -315,7 +432,7 @@ namespace ServiceBusExplorer.Forms
             if (closing) return;
             closing = true;
             foreach (var form in OwnedForms.OfType<MessageForm>()) form.SetOwnerClosing(true);
-            UpdateQueueActions();
+            UpdateSelection();
             lifetime.Cancel();
             try
             {
@@ -330,7 +447,7 @@ namespace ServiceBusExplorer.Forms
             {
                 closing = false;
                 foreach (var form in OwnedForms.OfType<MessageForm>()) form.SetOwnerClosing(false);
-                UpdateQueueActions();
+                UpdateSelection();
                 HandleException(ex);
             }
         }

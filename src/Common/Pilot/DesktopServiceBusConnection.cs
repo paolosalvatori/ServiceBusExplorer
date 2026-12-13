@@ -54,6 +54,31 @@ namespace ServiceBusExplorer.Helpers
             return names;
         }
 
+        internal async Task<IReadOnlyList<string>> GetTopicsAsync(CancellationToken cancellationToken)
+        {
+            var names = new List<string>();
+            await foreach (var topic in administration.GetTopicsAsync(cancellationToken).ConfigureAwait(false))
+            {
+                names.Add(topic.Name);
+            }
+            return names;
+        }
+
+        internal async Task<IReadOnlyList<string>> GetSubscriptionsAsync(string topic, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(topic);
+
+            var names = new List<string>();
+            await foreach (var subscription in administration.GetSubscriptionsAsync(topic, cancellationToken).ConfigureAwait(false))
+            {
+                if (IsNonSessionSubscription(subscription, topic)) names.Add(subscription.SubscriptionName);
+            }
+            return names;
+        }
+
+        private static bool IsNonSessionSubscription(SubscriptionProperties properties, string topic) =>
+            !properties.RequiresSession && string.Equals(properties.TopicName, topic, StringComparison.OrdinalIgnoreCase);
+
         internal async Task<IReadOnlyList<QueueRuntimeProperties>> GetQueueRuntimePropertiesAsync(
             IReadOnlyCollection<string> queues, CancellationToken cancellationToken)
         {
@@ -87,6 +112,22 @@ namespace ServiceBusExplorer.Helpers
         {
             await RequireNonSessionQueueAsync(queue, cancellationToken).ConfigureAwait(false);
             await using var receiver = client.CreateReceiver(queue);
+            return await receiver.PeekMessageAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task<ServiceBusReceivedMessage> PeekMessageAsync(
+            string topic, string subscription, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(topic);
+            ArgumentException.ThrowIfNullOrWhiteSpace(subscription);
+
+            var properties = (await administration.GetSubscriptionAsync(topic, subscription, cancellationToken).ConfigureAwait(false)).Value;
+            if (!IsNonSessionSubscription(properties, topic) ||
+                !string.Equals(properties.SubscriptionName, subscription, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Select a non-session subscription on the selected topic.");
+
+            cancellationToken.ThrowIfCancellationRequested();
+            await using var receiver = client.CreateReceiver(topic, subscription);
             return await receiver.PeekMessageAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         }
 

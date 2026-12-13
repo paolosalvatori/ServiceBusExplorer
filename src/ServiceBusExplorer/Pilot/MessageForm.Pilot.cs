@@ -52,6 +52,7 @@ namespace ServiceBusExplorer.Forms
             chkAutoindent.Enabled = false;
             if (!composing)
             {
+                legend.Visible = false;
                 txtMessageText.ReadOnly = true;
                 propertiesDataGridView.ReadOnly = true;
                 propertiesDataGridView.AllowUserToAddRows = false;
