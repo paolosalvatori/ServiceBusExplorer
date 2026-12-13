@@ -12,7 +12,8 @@ namespace ServiceBusExplorer.Helpers
         {
             name = name?.Trim();
             if (string.IsNullOrEmpty(name) || name.Contains('.') || Uri.CheckHostName(name) != UriHostNameType.Dns ||
-                !System.Text.RegularExpressions.Regex.IsMatch(name, @"^[a-zA-Z][a-zA-Z0-9-]{4,48}[a-zA-Z0-9]$"))
+                !System.Text.RegularExpressions.Regex.IsMatch(name, @"\A[a-zA-Z][a-zA-Z0-9-]{4,48}[a-zA-Z0-9]\z",
+                    System.Text.RegularExpressions.RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100)))
                 throw new ArgumentException("Enter the public Azure namespace name without a domain or path.");
             return name + ".servicebus.windows.net";
         }
