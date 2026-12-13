@@ -171,7 +171,7 @@ namespace ServiceBusExplorer.Helpers
                     TenantId = normalizedTenantId
                 };
 
-                return new InteractiveBrowserCredential(options);
+                return new SystemBrowserCredential(options);
             });
         }
 
