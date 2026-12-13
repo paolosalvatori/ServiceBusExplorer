@@ -118,6 +118,13 @@ namespace ServiceBusExplorer.Helpers
         internal async Task<ServiceBusReceivedMessage> PeekMessageAsync(
             string topic, string subscription, CancellationToken cancellationToken)
         {
+            await RequireNonSessionSubscriptionAsync(topic, subscription, cancellationToken).ConfigureAwait(false);
+            await using var receiver = client.CreateReceiver(topic, subscription);
+            return await receiver.PeekMessageAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task RequireNonSessionSubscriptionAsync(string topic, string subscription, CancellationToken cancellationToken)
+        {
             ArgumentException.ThrowIfNullOrWhiteSpace(topic);
             ArgumentException.ThrowIfNullOrWhiteSpace(subscription);
 
@@ -127,8 +134,18 @@ namespace ServiceBusExplorer.Helpers
                 throw new InvalidOperationException("Select a non-session subscription on the selected topic.");
 
             cancellationToken.ThrowIfCancellationRequested();
-            await using var receiver = client.CreateReceiver(topic, subscription);
-            return await receiver.PeekMessageAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+
+        internal async Task<ServiceBusProcessor> CreateSubscriptionProcessorAsync(string topic, string subscription, CancellationToken cancellationToken)
+        {
+            await RequireNonSessionSubscriptionAsync(topic, subscription, cancellationToken).ConfigureAwait(false);
+            return client.CreateProcessor(topic, subscription, new ServiceBusProcessorOptions
+            {
+                ReceiveMode = ServiceBusReceiveMode.PeekLock,
+                AutoCompleteMessages = false,
+                MaxConcurrentCalls = 2,
+                MaxAutoLockRenewalDuration = TimeSpan.Zero
+            });
         }
 
         internal async Task SendAsync(string queue, ServiceBusMessage message, CancellationToken cancellationToken)

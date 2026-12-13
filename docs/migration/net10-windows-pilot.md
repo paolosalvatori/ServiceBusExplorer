@@ -36,6 +36,20 @@ Enter credentials in the connection dialog for each process. Theme selections un
 
 To switch topics, select the subscription under the new topic, even if it has the same name. To switch namespaces, close open message and listener windows, reconnect and expand **Topics** again. The pilot checks the selected subscription before each Peek. As with queues, avoid deleting and recreating an entity under the same name during an operation.
 
+## Listen on a disposable non-session subscription
+
+Completion removes a message from its subscription. Use a disposable nonproduction subscription. The namespace SAS policy needs **Manage** to validate the subscription and **Listen** to receive and complete its deliveries.
+
+Right-click the subscription, choose **Open subscription listener**, verify the topic/subscription in the title, and click **Start**. The listener holds up to two deliveries in PeekLock with automatic completion and lock renewal disabled. Identify the row by sequence number and message ID, using the horizontal scrollbar for long IDs. **Complete selected** applies only to that locked delivery. Review the reported outcome. If completion is unconfirmed, independently Peek before deciding whether to try again.
+
+Closing stops new work and drains accepted completions within their lock deadlines. Lock expiry stops reception to avoid repeated redelivery. Close and reopen the listener to start a new run deliberately.
+
+### Verify the subscription listener on Windows
+
+1. Prepare disposable topics A and B with a non-session subscription named shared on each. Seed each with a distinguishable message. Independently Peek both and record the message IDs, bodies and sequence numbers. Keep other consumers off the fixtures.
+2. Select B/shared, directly right-click A/shared, open its listener, check its title, and select B/shared again in the tree. Start the listener and verify A's row. Allow the lock to expire or close without completing. Independently Peek both and confirm both messages remain.
+3. Reopen A/shared, start, select its recorded delivery, and click **Complete selected** once. Close. Independently Peek both subscriptions from the beginning and verify A's message is gone and B's original ID/body remains. Capture cursor-free evidence without credentials and remove the disposable fixtures.
+
 ## Verify against Framework
 
 From the repository root, build and run the release-default solution with matching version values.

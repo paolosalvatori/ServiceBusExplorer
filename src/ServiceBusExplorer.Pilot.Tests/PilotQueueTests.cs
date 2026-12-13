@@ -113,7 +113,7 @@ public sealed class PilotQueueTests
         Assert.False(FindActions(main).Enabled);
         tree.SelectedNode = orders.Nodes["shared"];
         var menu = tree.SelectedNode.ContextMenuStrip;
-        Assert.Equal("Peek message", Assert.Single(menu.Items.Cast<ToolStripItem>()).Text);
+        Assert.Equal(new[] { "Peek message", "Open subscription listener" }, menu.Items.Cast<ToolStripItem>().Select(item => item.Text));
         menu.Show(tree, tree.SelectedNode.Bounds.Location);
         var refunds = ExpandTopic(tree, "refunds");
         tree.SelectedNode = refunds.Nodes["shared"];
@@ -536,6 +536,238 @@ public sealed class PilotQueueTests
         await CloseAsync(main);
     });
 
+    [Theory]
+    [InlineData("session", typeof(InvalidOperationException))]
+    [InlineData("wrong topic", typeof(InvalidOperationException))]
+    [InlineData("deleted", typeof(RequestFailedException))]
+    public async Task SubscriptionListenerRevalidatesBeforeOpeningProcessor(string scenario, Type expected)
+    {
+        var broker = new Broker();
+        var catalog = new SubscriptionCatalog
+        {
+            Lookup = (topic, name) => scenario switch
+            {
+                "session" => Subscription(topic, name, requiresSession: true),
+                "wrong topic" => Subscription("other", name),
+                _ => throw new RequestFailedException(404, "Deleted")
+            }
+        };
+        await using var connection = new DesktopServiceBusConnection(broker, catalog);
+        await Assert.ThrowsAsync(expected, () => connection.CreateSubscriptionProcessorAsync("orders", "shared", default));
+        Assert.Equal(0, broker.LinksOpened);
+    }
+
+    [Fact]
+    public Task SubscriptionListenerSettlesOnlyTheSelectedLockedDeliveryOnItsOriginalConnection() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        main.Show();
+        var broker = new Broker();
+        var catalog = new SubscriptionCatalog();
+        await ConnectAsync(main, broker, catalog);
+        var tree = Find<TreeView>(main, "serviceBusTreeView");
+        var orders = ExpandTopic(tree, "orders").Nodes["shared"];
+        var refunds = ExpandTopic(tree, "refunds").Nodes["shared"];
+        tree.SelectedNode = orders;
+        typeof(TreeView).GetMethod("OnNodeMouseClick", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(tree, new object[] { new TreeNodeMouseClickEventArgs(refunds, MouseButtons.Right, 1, 0, 0) });
+        refunds.ContextMenuStrip.Show(tree, refunds.Bounds.Location);
+        refunds.ContextMenuStrip.Items[1].PerformClick();
+        var window = Assert.Single(main.OwnedForms);
+        Assert.Equal("Listener for refunds/Subscriptions/shared", window.Text);
+        tree.SelectedNode = orders;
+        var replacement = new Broker("next.servicebus.windows.net");
+        await ConnectAsync(main, replacement);
+        Find<Button>(window, "start").PerformClick();
+        Assert.Equal(("refunds", "shared"), broker.ProcessorSubscription);
+        Assert.Equal(ServiceBusReceiveMode.PeekLock, broker.ProcessorOptions.ReceiveMode);
+        Assert.False(broker.ProcessorOptions.AutoCompleteMessages);
+        var list = Find<ListBox>(window, "deliveries");
+        var button = Find<Button>(window, "complete");
+        var processor = broker.Processor;
+        var wrong = new RecordingReceiver("orders/Subscriptions/shared");
+        await Assert.ThrowsAsync<InvalidOperationException>(() => processor.DeliverAsync(wrong));
+        Assert.Equal(0, wrong.Completions);
+        Assert.Equal(2, broker.ProcessorOptions.MaxConcurrentCalls);
+        Assert.Equal(TimeSpan.Zero, broker.ProcessorOptions.MaxAutoLockRenewalDuration);
+        Assert.True(list.HorizontalScrollbar);
+        var first = new RecordingReceiver("refunds/Subscriptions/shared", id: "alpha", sequence: 41);
+        var selected = new RecordingReceiver("refunds/Subscriptions/shared", id: "beta", sequence: 42);
+        var pending = processor.DeliverAsync(first);
+        var completing = processor.DeliverAsync(selected);
+        await list.InvokeAsync(() => { });
+        Assert.Equal(new[] { "41   alpha", "42   beta" }, list.Items.Cast<object>().Select(row => row.ToString()));
+        Assert.Equal(0, first.Completions);
+        Assert.Equal(0, selected.Completions);
+        list.SelectedIndex = 1;
+        button.PerformClick();
+        await completing;
+        Assert.Same(selected.Message, selected.Completed);
+        Assert.Equal(1, selected.Completions);
+        Assert.Equal(0, first.Completions);
+
+        // A fresh validation must reject the surviving delivery if its target changed.
+        catalog.Lookup = (_, name) => Subscription("orders", name);
+        list.SelectedIndex = 0;
+        button.PerformClick();
+        await pending;
+        Assert.Contains("Delivery 41: not completed", Find<TextBox>(window, "outcomes").Text);
+        Assert.Equal(0, first.Completions);
+
+        var closing = processor.DeliverAsync(first);
+        processor.Drain = closing;
+        await list.InvokeAsync(() => { });
+        Assert.Single(list.Items.Cast<object>());
+        await CloseAsync(window);
+        await closing;
+        Assert.Equal(0, first.Completions);
+        Assert.True(processor.Closed);
+        Assert.False(broker.Disposed);
+        await ConnectAsync(main, replacement);
+        Assert.True(broker.Disposed);
+        Assert.Equal(0, replacement.LinksOpened);
+        await CloseAsync(main);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task FailedListenerStartRetriesOnlyAfterSuccessfulCleanup(bool cleanupFails) => OnDesktopThread(async () =>
+    {
+        var failed = new RecordingProcessor
+        {
+            Startup = Task.FromException(new InvalidOperationException("startup error")),
+            FailNextClose = cleanupFails
+        };
+        var broker = new Broker { NextSubscriptionProcessor = failed };
+        await using var connection = new DesktopServiceBusConnection(broker, new SubscriptionCatalog());
+        using var window = new Form();
+        var listener = new SubscriptionListener(connection, "orders", "shared");
+        window.Controls.Add(listener);
+        window.Show();
+        var start = Find<Button>(window, "start");
+        start.PerformClick();
+        if (cleanupFails)
+        {
+            Assert.False(start.Enabled);
+            var outcomes = Find<TextBox>(window, "outcomes").Text;
+            Assert.Contains("startup error", outcomes);
+            Assert.Contains("cleanup error", outcomes);
+            Assert.Equal(1, failed.Stops);
+            Assert.False(failed.Closed);
+            var late = new RecordingReceiver("orders/Subscriptions/shared");
+            await failed.DeliverAsync(late);
+            Assert.Empty(Find<ListBox>(window, "deliveries").Items.Cast<object>());
+            Assert.Equal(0, late.Completions);
+            start.PerformClick();
+            Assert.Equal(1, broker.LinksOpened);
+        }
+        else
+        {
+            Assert.True(failed.Closed);
+            Assert.True(start.Enabled);
+            Assert.Contains("startup error", Assert.Single(listener.Controls.OfType<Label>()).Text);
+            start.PerformClick();
+            Assert.Equal(2, broker.LinksOpened);
+            Assert.NotSame(failed, broker.Processor);
+        }
+        await listener.ShutdownAsync();
+        Assert.True(failed.Closed);
+        Assert.True(broker.Processor.Closed);
+        Assert.False(start.Enabled);
+    });
+
+    [Theory]
+    [InlineData("unselected")]
+    [InlineData("validation")]
+    [InlineData("settlement")]
+    [InlineData("already expired")]
+    public Task LockExpiryStopsReceivingAndReportsRequestedOutcome(string phase) => OnDesktopThread(async () =>
+    {
+        var catalog = new SubscriptionCatalog();
+        var broker = new Broker();
+        await using var connection = new DesktopServiceBusConnection(broker, catalog);
+        using var window = new Form();
+        var listener = new SubscriptionListener(connection, "orders", "shared");
+        window.Controls.Add(listener);
+        window.Show();
+        Find<Button>(window, "start").PerformClick();
+        var processor = broker.Processor;
+        var receiver = new RecordingReceiver("orders/Subscriptions/shared", sequence: 17,
+            lockDuration: phase == "already expired" ? TimeSpan.FromSeconds(-1) : TimeSpan.FromSeconds(2));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (phase == "validation") catalog.ValidationGate = gate.Task;
+        if (phase == "settlement") receiver.SettlementGate = gate.Task;
+        var callback = processor.DeliverAsync(receiver);
+        processor.Drain = callback;
+        var list = Find<ListBox>(window, "deliveries");
+        await list.InvokeAsync(() => { });
+        if (phase != "already expired")
+        {
+            Assert.Equal("17   received-id", Assert.Single(list.Items.Cast<object>()).ToString());
+            if (phase != "unselected")
+            {
+                list.SelectedIndex = 0;
+                Find<Button>(window, "complete").PerformClick();
+            }
+        }
+        await callback.WaitAsync(TimeSpan.FromSeconds(8));
+        // The listener must have initiated the stop itself.
+        Assert.Equal(1, processor.Stops);
+        await listener.ShutdownAsync();
+        Assert.True(processor.Closed);
+        Assert.Empty(list.Items.Cast<object>());
+        Assert.Equal(0, receiver.Completions);
+        var outcome = Find<TextBox>(window, "outcomes").Text;
+        if (phase == "validation") Assert.Contains("Delivery 17: not completed", outcome);
+        else if (phase == "settlement") Assert.Contains("Delivery 17: completion unconfirmed", outcome);
+        else Assert.Empty(outcome);
+        await processor.DeliverAsync(receiver);
+        Assert.Empty(list.Items.Cast<object>());
+        Assert.Equal(0, receiver.Completions);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task CloseDrainsOnlyTheAcceptedDeliveryEvenWithDuplicateIds(bool blockValidation) => OnDesktopThread(async () =>
+    {
+        var broker = new Broker();
+        var catalog = new SubscriptionCatalog();
+        await using var connection = new DesktopServiceBusConnection(broker, catalog);
+        using var window = new Form();
+        var listener = new SubscriptionListener(connection, "orders", "shared");
+        window.Controls.Add(listener);
+        window.Show();
+        Find<Button>(window, "start").PerformClick();
+        var processor = broker.Processor;
+        var other = new RecordingReceiver("orders/Subscriptions/shared", sequence: 3);
+        var chosen = new RecordingReceiver("orders/Subscriptions/shared", sequence: 4);
+        var pending = processor.DeliverAsync(other);
+        var settling = processor.DeliverAsync(chosen);
+        processor.Drain = Task.WhenAll(pending, settling);
+        var list = Find<ListBox>(window, "deliveries");
+        await list.InvokeAsync(() => { });
+        Assert.Equal(new[] { "3   received-id", "4   received-id" }, list.Items.Cast<object>().Select(row => row.ToString()));
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (blockValidation) catalog.ValidationGate = gate.Task;
+        else chosen.SettlementGate = gate.Task;
+        list.SelectedIndex = 1;
+        Find<Button>(window, "complete").PerformClick();
+        if (!blockValidation) await chosen.Settling.Task;
+        var closing = listener.ShutdownAsync();
+        await pending;
+        Assert.False(closing.IsCompleted);
+        Assert.False(processor.Closed);
+        gate.SetResult();
+        await closing;
+        Assert.True(processor.Closed);
+        Assert.Equal(0, other.Completions);
+        Assert.Equal(1, chosen.Completions);
+        Assert.Same(chosen.Message, chosen.Completed);
+        Assert.Contains("Delivery 4: completed", Find<TextBox>(window, "outcomes").Text);
+    });
+
     [Fact]
     public Task DashboardClicksSelectTheQueueEvenWhenTheTreeIsFiltered() => OnDesktopThread(async () =>
     {
@@ -841,7 +1073,7 @@ public sealed class PilotQueueTests
         public override async Task<Response<SubscriptionProperties>> GetSubscriptionAsync(string topicName,
             string subscriptionName, CancellationToken cancellationToken = default)
         {
-            await ValidationGate;
+            await ValidationGate.WaitAsync(cancellationToken);
             return Response.FromValue(Lookup(topicName, subscriptionName), null);
         }
     }
@@ -898,6 +1130,7 @@ public sealed class PilotQueueTests
         internal ServiceBusMessage Sent;
         internal string LastSenderQueue;
         internal string ProcessorQueue;
+        internal (string Topic, string Subscription) ProcessorSubscription;
         internal ServiceBusProcessorOptions ProcessorOptions;
         internal RecordingProcessor Processor;
         internal int LinksOpened;
@@ -932,6 +1165,18 @@ public sealed class PilotQueueTests
             });
         }
 
+        internal RecordingProcessor NextSubscriptionProcessor;
+
+        public override ServiceBusProcessor CreateProcessor(string topicName, string subscriptionName, ServiceBusProcessorOptions options = default)
+        {
+            LinksOpened++;
+            ProcessorSubscription = (topicName, subscriptionName);
+            ProcessorOptions = options;
+            Processor = NextSubscriptionProcessor ?? new RecordingProcessor();
+            NextSubscriptionProcessor = null;
+            return Processor;
+        }
+
         public override ServiceBusProcessor CreateProcessor(string queueName, ServiceBusProcessorOptions options = default)
         {
             LinksOpened++;
@@ -957,10 +1202,12 @@ public sealed class PilotQueueTests
         public override ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
-    private sealed class RecordingReceiver : ServiceBusReceiver
+    private sealed class RecordingReceiver(string path = "primary", string id = "received-id", long sequence = 0, TimeSpan? lockDuration = null) : ServiceBusReceiver
     {
+        public override string EntityPath => path;
+        public override string FullyQualifiedNamespace => "pilot.servicebus.windows.net";
         internal readonly ServiceBusReceivedMessage Message = ServiceBusModelFactory.ServiceBusReceivedMessage(
-            body: BinaryData.FromString("already queued"), messageId: "received-id", lockTokenGuid: Guid.NewGuid(),
+            body: BinaryData.FromString("already queued"), messageId: id, sequenceNumber: sequence, lockedUntil: DateTimeOffset.UtcNow.Add(lockDuration ?? TimeSpan.FromMinutes(1)), lockTokenGuid: Guid.NewGuid(),
             properties: new Dictionary<string, object> { ["fixture-property"] = "not for the composer" });
         internal Func<Task> PeekGate;
         internal int Peeks;
@@ -976,11 +1223,14 @@ public sealed class PilotQueueTests
             return Message;
         }
 
-        public override Task CompleteMessageAsync(ServiceBusReceivedMessage message, CancellationToken cancellationToken = default)
+        internal Task SettlementGate = Task.CompletedTask;
+        internal readonly TaskCompletionSource Settling = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public override async Task CompleteMessageAsync(ServiceBusReceivedMessage message, CancellationToken cancellationToken = default)
         {
+            Settling.TrySetResult();
+            await SettlementGate.WaitAsync(cancellationToken);
             Completions++;
             Completed = message;
-            return Task.CompletedTask;
         }
 
         public override ValueTask DisposeAsync()
@@ -1000,8 +1250,26 @@ public sealed class PilotQueueTests
                 ServiceBusModelFactory.ServiceBusReceivedMessage(body: BinaryData.FromString("body"),
                     messageId: messageId, lockTokenGuid: Guid.NewGuid()), receiver, default));
 
-        public override Task StartProcessingAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public override Task StopProcessingAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-        public override Task CloseAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+        internal Task Startup = Task.CompletedTask;
+        internal bool FailNextClose;
+        public override Task StartProcessingAsync(CancellationToken cancellationToken = default) => Startup;
+        internal Task Drain = Task.CompletedTask;
+        internal int Stops;
+        public override Task StopProcessingAsync(CancellationToken cancellationToken = default)
+        {
+            Stops++;
+            return Drain;
+        }
+        internal bool Closed;
+        public override Task CloseAsync(CancellationToken cancellationToken = default)
+        {
+            if (FailNextClose)
+            {
+                FailNextClose = false;
+                return Task.FromException(new InvalidOperationException("cleanup error"));
+            }
+            Closed = true;
+            return Task.CompletedTask;
+        }
     }
 }

@@ -100,6 +100,13 @@ namespace ServiceBusExplorer.Forms
                 if (subscriptionMenuTarget != null && subscriptionMenuTarget == serviceBusTreeView.SelectedNode)
                     await PeekMessageAsync();
             });
+            subscriptionContextMenuStrip.Items.Add("Open subscription listener", null, (_, __) =>
+            {
+                var target = subscriptionMenuTarget;
+                if (closing || connection == null || target == null || target != serviceBusTreeView.SelectedNode) return;
+                var listener = new SubscriptionListener(connection, target.Topic, target.Name);
+                ShowListener(listener, $"Listener for {target.Topic}/Subscriptions/{target.Name}", listener.ShutdownAsync);
+            });
             serviceBusTreeView.AfterSelect += (_, __) => UpdateSelection();
             serviceBusTreeView.AfterExpand += async (_, e) =>
             {
@@ -400,7 +407,12 @@ namespace ServiceBusExplorer.Forms
             var queue = SelectedQueue;
             if (closing || connection == null || queue == null) return;
             var listener = new ListenerControl(WriteToLog, null, null, connection, queue) { Dock = DockStyle.Fill };
-            var window = new ThemedForm { Text = $"Listener for queue {queue}", Icon = Icon, ClientSize = listener.Size };
+            ShowListener(listener, $"Listener for queue {queue}", listener.ShutdownAsync);
+        }
+
+        private void ShowListener(Control listener, string title, Func<Task> shutdown)
+        {
+            var window = new ThemedForm { Text = title, Icon = Icon, ClientSize = listener.Size };
             window.Controls.Add(listener);
             var shutdownPending = false;
             var readyToCloseListener = false;
@@ -414,7 +426,7 @@ namespace ServiceBusExplorer.Forms
                 args.Cancel = true;
                 if (shutdownPending) return;
                 shutdownPending = true;
-                try { await listener.ShutdownAsync(); }
+                try { await shutdown(); }
                 catch (Exception ex) { HandleException(ex); }
                 finally
                 {
