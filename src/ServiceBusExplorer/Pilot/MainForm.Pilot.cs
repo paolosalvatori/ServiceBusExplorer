@@ -215,8 +215,8 @@ namespace ServiceBusExplorer.Forms
         private static bool IsEntraSignInFailure(SignInMethod method, Exception error)
         {
             if (method == SignInMethod.NamespaceSas) return false;
-            if (error is Azure.Identity.AuthenticationFailedException or Microsoft.Identity.Client.MsalException) return true;
-            return method == SignInMethod.WindowsBroker && error is (DllNotFoundException or BadImageFormatException or EntryPointNotFoundException);
+            if (error is Azure.Identity.AuthenticationFailedException || error is Microsoft.Identity.Client.MsalException) return true;
+            return method == SignInMethod.WindowsBroker && (error is DllNotFoundException || error is BadImageFormatException || error is EntryPointNotFoundException);
         }
 
         private sealed class EntraDiscoveryTimeoutException : TimeoutException
