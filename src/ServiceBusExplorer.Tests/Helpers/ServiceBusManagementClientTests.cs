@@ -130,8 +130,10 @@ namespace ServiceBusExplorer.Tests.Helpers
         public void NestedRuleImportIsExplicitlyRejectedWithoutLossyMutation(string filter)
         {
             var sdk = new FakeAdministrationClient();
-            var xml = "<Entities xmlns='http://schemas.microsoft.com/servicebusexplorer'><Topics><Topic><Path>events</Path><Subscriptions><Subscription><Name>sub</Name><Rules><Rule><Name>filter</Name><Filter><" + filter + "><Properties><Property>key:typed-value</Property></Properties></" + filter + "></Filter><Action><SqlRuleAction/></Action></Rule></Rules></Subscription></Subscriptions></Topic></Topics></Entities>";
+            var xml = "<Entities xmlns='http://schemas.microsoft.com/servicebusexplorer'><Topics><Topic><Path>events</Path><Subscriptions><Subscription><TopicPath>events</TopicPath><Name>sub</Name><Rules><Rule><Name>filter</Name><Filter><" + filter + "><Properties><Property>key:typed-value</Property></Properties></" + filter + "></Filter><Action><SqlRuleAction/></Action></Rule></Rules></Subscription></Subscriptions></Topic></Topics></Entities>";
             ((Action)(() => NewHelper(sdk).ImportEntities(xml))).Should().Throw<NotSupportedException>().WithMessage("*XML rule shape*No entities were changed*");
+            sdk.CreatedTopic.Should().BeNull();
+            sdk.CreatedSubscription.Should().BeNull();
             sdk.CreatedRule.Should().BeNull();
         }
 
@@ -269,13 +271,14 @@ namespace ServiceBusExplorer.Tests.Helpers
         {
             var sdk = new FakeAdministrationClient();
             var logs = new List<string>();
-            const string xml = "<Entities xmlns='http://schemas.microsoft.com/servicebusexplorer'><Topics><Topic><Path>events</Path><EnableBatchedOperations>false</EnableBatchedOperations><Subscriptions><Subscription><TopicPath>events</TopicPath><Name>sub</Name><EnableBatchedOperations>false</EnableBatchedOperations><EnableDeadLetteringOnMessageExpiration>false</EnableDeadLetteringOnMessageExpiration></Subscription></Subscriptions></Topic></Topics></Entities>";
+            const string xml = "<Entities xmlns='http://schemas.microsoft.com/servicebusexplorer'><Topics><Topic><Path>events</Path><EnableBatchedOperations>false</EnableBatchedOperations><Subscriptions><Subscription><TopicPath>events</TopicPath><Name>sub</Name><ForwardTo>archive</ForwardTo><EnableBatchedOperations>false</EnableBatchedOperations><EnableDeadLetteringOnMessageExpiration>false</EnableDeadLetteringOnMessageExpiration></Subscription></Subscriptions></Topic></Topics></Entities>";
             new ImportExportHelper((message, _) => logs.Add(message)).DeserializeAndCreate(NewHelper(sdk), xml);
             logs.Should().BeEmpty();
             sdk.CreatedTopic.Name.Should().Be("events");
             sdk.CreatedTopic.EnableBatchedOperations.Should().BeFalse();
             sdk.CreatedSubscription.TopicName.Should().Be("events");
             sdk.CreatedSubscription.SubscriptionName.Should().Be("sub");
+            sdk.CreatedSubscription.ForwardTo.Should().Be("archive");
             sdk.CreatedSubscription.EnableBatchedOperations.Should().BeFalse();
             sdk.CreatedSubscription.DeadLetteringOnMessageExpiration.Should().BeFalse();
         }

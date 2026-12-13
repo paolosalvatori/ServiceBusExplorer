@@ -313,6 +313,7 @@ namespace ServiceBusExplorer.Helpers
                 {
                     var root = XElement.Load(xmlReader);
                     // Validate the entire document before dispatching even its first mutation.
+                    ValidateNestedEntityPaths(root);
                     if (serviceBusHelper.IsEmulator && root.Descendants().Any(element =>
                         new[] { RelayEntity, EventHubEntity, NotificationHubEntity }.Contains(element.Name.LocalName)))
                         throw new NotSupportedException("Emulator import supports queues and topics only; no entities were changed.");
@@ -333,6 +334,62 @@ namespace ServiceBusExplorer.Helpers
         #endregion
 
         #region Private Methods
+        private static void ValidateNestedEntityPaths(XElement root)
+        {
+            XNamespace ns = Namespace;
+            foreach (var topic in root.Descendants(ns + TopicEntity))
+            {
+                ValidateNestedEntityPaths(topic,
+                                          ns + SubscriptionEntityList,
+                                          ns + SubscriptionEntity,
+                                          ns + TopicPath);
+            }
+            foreach (var eventHub in root.Descendants(ns + EventHubEntity))
+            {
+                ValidateNestedEntityPaths(eventHub,
+                                          ns + ConsumerGroupEntityList,
+                                          ns + ConsumerGroupEntity,
+                                          ns + EventHubPath);
+            }
+        }
+
+        private static void ValidateNestedEntityPaths(XElement parent,
+                                                      XName childListName,
+                                                      XName childName,
+                                                      XName childParentPathName)
+        {
+            var children = parent.Elements(childListName).
+                                  SelectMany(list => list.Descendants(childName)).
+                                  ToArray();
+            if (children.Length == 0)
+            {
+                return;
+            }
+
+            var parentPathName = XName.Get(Path, Namespace);
+            // Count the same names the property parser sees, then enforce the schema name.
+            var parentPaths = parent.Elements().Where(element => element.Name.LocalName == parentPathName.LocalName).ToArray();
+            if (parentPaths.Length != 1 ||
+                parentPaths[0].Name != parentPathName ||
+                parentPaths[0].HasElements ||
+                string.IsNullOrWhiteSpace(parentPaths[0].Value))
+            {
+                throw new NotSupportedException("Nested entity parent paths must exactly match their enclosing entity. No entities were changed.");
+            }
+
+            foreach (var child in children)
+            {
+                var childPaths = child.Elements().Where(element => element.Name.LocalName == childParentPathName.LocalName).ToArray();
+                if (childPaths.Length != 1 ||
+                    childPaths[0].Name != childParentPathName ||
+                    childPaths[0].HasElements ||
+                    !string.Equals(childPaths[0].Value, parentPaths[0].Value, StringComparison.Ordinal))
+                {
+                    throw new NotSupportedException("Nested entity parent paths must exactly match their enclosing entity. No entities were changed.");
+                }
+            }
+        }
+
         // Standard reports the sum of sixteen 1–5 GiB partitions. Premium can report
         // the same numerical capacities, so the size alone cannot identify a tier.
         private static bool IsAggregatePartitionSize(long size) =>
@@ -1143,7 +1200,7 @@ namespace ServiceBusExplorer.Helpers
                             }
                         }
                         serviceBusHelper.CreateEventHub(eventHubDescription);
-                        CreateConsumerGroups(serviceBusHelper, consumerGroups);
+                        CreateConsumerGroups(serviceBusHelper, eventHubDescription, consumerGroups);
                     }
                     catch (Exception ex)
                     {
@@ -1161,12 +1218,16 @@ namespace ServiceBusExplorer.Helpers
         /// Creates the consumer groups whose XML definition is contained in the collection passed as a parameter.
         /// </summary>
         /// <param name="serviceBusHelper">A ServiceBusHelper object.</param>
+        /// <param name="eventHubDescription">The enclosing Event Hub description.</param>
         /// <param name="consumerGroups">The IEnumerable<XElement/> collection containing the XML definition of the consumer groups to create.</param>
-        void CreateConsumerGroups(ServiceBusHelper serviceBusHelper, IEnumerable<XElement> consumerGroups)
+        void CreateConsumerGroups(ServiceBusHelper serviceBusHelper,
+                                  EventHubDescription eventHubDescription,
+                                  IEnumerable<XElement> consumerGroups)
         {
             try
             {
                 if (serviceBusHelper == null ||
+                    eventHubDescription == null ||
                     consumerGroups == null)
                 {
                     return;
@@ -1193,13 +1254,13 @@ namespace ServiceBusExplorer.Helpers
                     if (propertyValue.ContainsKey(Name) &&
                         propertyValue.ContainsKey(EventHubPath))
                     {
-                        var eventHubName = propertyValue[EventHubPath] as string;
                         var name = propertyValue[Name] as string;
                         if (string.Compare(name, DefaultConsumerGroupName, StringComparison.InvariantCultureIgnoreCase) == 0)
                         {
                             continue;
                         }
-                        var consumerGroupDescription = new ConsumerGroupDescription(eventHubName, name);
+                        var consumerGroupDescription = new ConsumerGroupDescription(eventHubDescription.Path, name);
+                        propertyValue.Remove(EventHubPath);
                         SetPropertyValue(propertyDictionary,
                                          propertyValue,
                                          consumerGroupDescription);
@@ -1269,8 +1330,9 @@ namespace ServiceBusExplorer.Helpers
                                 ruleDescriptions.FirstOrDefault(r => r.Name == RuleDescription.DefaultRuleName);
                             nonDefaultRuleDescriptions = ruleDescriptions.Where(r => r.Name != RuleDescription.DefaultRuleName);
                         }
-                        var subscriptionDescription = new SubscriptionDescription(propertyValue[TopicPath] as string,
+                        var subscriptionDescription = new SubscriptionDescription(topicDescription.Path,
                                                                                   propertyValue[Name] as string);
+                        propertyValue.Remove(TopicPath);
                         SetPropertyValue(propertyDictionary,
                                          propertyValue,
                                          subscriptionDescription);
