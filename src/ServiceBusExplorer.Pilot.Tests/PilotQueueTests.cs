@@ -51,6 +51,8 @@ public sealed class PilotQueueTests
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
             while (!broker.Disposed) await Task.Delay(10, timeout.Token);
             Assert.True(catalog.RequestToken.IsCancellationRequested);
+            Assert.Equal("Microsoft Entra sign-in or queue discovery timed out. Connect again to retry.",
+                Find<ListBox>(main, "lstLog").Items.Cast<string>().Last());
             await ConnectAsync(main, new Broker());
         }
         Assert.NotEmpty(Find<TreeView>(main, "serviceBusTreeView").Nodes.Find("primary", true));
@@ -60,22 +62,46 @@ public sealed class PilotQueueTests
     [Theory]
     [InlineData("System browser", false)]
     [InlineData("Windows broker", false)]
+    [InlineData("System browser", true)]
     [InlineData("Windows broker", true)]
-    public Task EntraMenuReportsSignInGuidanceWithoutExceptionDetails(string choice, bool nativeFailure) => OnDesktopThread(async () =>
+    public Task EntraMenuReportsSignInGuidanceWithoutExceptionDetails(string choice, bool duringEnumeration) => OnDesktopThread(async () =>
     {
         var broker = new Broker();
-        using var main = new MainForm(null, (_, _) =>
-        {
-            if (nativeFailure) throw new DllNotFoundException("private native library path");
-            return new DesktopServiceBusConnection(broker, new FailingEntraCatalog());
-        }, TimeSpan.FromMinutes(3));
+        var catalog = new FailingEntraCatalog(duringEnumeration);
+        using var main = new MainForm(null, (_, _) => new DesktopServiceBusConnection(broker, catalog), TimeSpan.FromMinutes(3));
         main.Show();
         SubmitEntraDialog(main, choice, "");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (!broker.Disposed) await Task.Delay(10, timeout.Token);
+        Assert.Equal(duringEnumeration, catalog.Enumerated);
         var messages = Find<ListBox>(main, "lstLog").Items.Cast<string>().ToArray();
         Assert.Equal(choice + " sign-in failed. Enter the namespace's tenant ID and choose a work or school account with access. " +
             "If sign-in is still blocked, ask your administrator to check consent and Conditional Access.", messages.Last());
         Assert.DoesNotContain(messages, message => message.Contains("private"));
-        if (!nativeFailure) Assert.True(broker.Disposed);
+        await CloseAsync(main);
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task WindowsBrokerLoadFailureOffersManualBrowserChoice(bool wrapped) => OnDesktopThread(async () =>
+    {
+        var attempts = 0;
+        using var main = new MainForm(null, (_, options) =>
+        {
+            attempts++;
+            Assert.IsType<Azure.Identity.Broker.InteractiveBrowserCredentialBrokerOptions>(options);
+            if (!wrapped) throw new DllNotFoundException("private native library path");
+            throw new Azure.Identity.AuthenticationFailedException("private account",
+                new Microsoft.Identity.Client.MsalClientException("wam_runtime_init_failed", "private native details"));
+        }, TimeSpan.FromMinutes(3));
+        main.Show();
+        SubmitEntraDialog(main, "Windows broker", "");
+        var messages = Find<ListBox>(main, "lstLog").Items.Cast<string>().ToArray();
+        Assert.Equal("Windows broker could not load or initialize its native component. " +
+            "Restore the complete Windows x64 pilot build including msalruntime.dll, or choose File > Connect with Microsoft Entra > System browser.", messages.Last());
+        Assert.DoesNotContain(messages, message => message.Contains("private"));
+        Assert.Equal(1, attempts);
         await CloseAsync(main);
     });
 
@@ -91,20 +117,46 @@ public sealed class PilotQueueTests
         await CloseAsync(main);
     });
 
-    private sealed class FailingEntraCatalog : QueueCatalog
+    private sealed class FailingEntraCatalog(bool duringEnumeration = false) : QueueCatalog
     {
-        public override AsyncPageable<QueueProperties> GetQueuesAsync(CancellationToken cancellationToken = default) =>
-            throw new Azure.Identity.AuthenticationFailedException("private account and token", new Exception("private credential"));
+        internal bool Enumerated;
+        public override AsyncPageable<QueueProperties> GetQueuesAsync(CancellationToken cancellationToken = default)
+        {
+            var error = new Azure.Identity.AuthenticationFailedException("private account and token",
+                new Microsoft.Identity.Client.MsalClientException("other", "private wam_runtime_init_failed"));
+            if (!duringEnumeration) throw error;
+            return new DeferredPages<QueueProperties>(async () =>
+            {
+                await Task.Yield();
+                Enumerated = true;
+                throw error;
+            });
+        }
     }
+
+    [Fact]
+    public Task EntraDialogDriverSurfacesUnexpectedOwnedFormCountAndCancelsPrompt() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        using var extra = new Form();
+        main.Show();
+        extra.Show(main);
+        Assert.Throws<Xunit.Sdk.SingleException>(() => SubmitEntraDialog(main, "System browser", ""));
+        Assert.Same(extra, Assert.Single(main.OwnedForms));
+        extra.Close();
+        await CloseAsync(main);
+    });
 
     private static void SubmitEntraDialog(MainForm main, string choice, string tenant)
     {
-        Exception dialogError = null;
-        main.BeginInvoke(new Action(() =>
+        System.Runtime.ExceptionServices.ExceptionDispatchInfo dialogError = null;
+        using var driver = new System.Windows.Forms.Timer { Interval = 10 };
+        driver.Tick += (_, _) =>
         {
-            var dialog = Assert.IsType<ParameterForm>(Assert.Single(main.OwnedForms));
+            driver.Stop();
             try
             {
+                var dialog = Assert.IsType<ParameterForm>(Assert.Single(main.OwnedForms));
                 var ok = Find<Button>(dialog, "btnOk");
                 Find<TextBox>(dialog, "txtTenant ID (optional)").Text = tenant;
                 Assert.False(ok.Enabled);
@@ -112,12 +164,19 @@ public sealed class PilotQueueTests
                 Assert.True(ok.Enabled);
                 ok.PerformClick();
             }
-            catch (Exception ex) { dialogError = ex; dialog.DialogResult = DialogResult.Cancel; }
-        }));
+            catch (Exception ex)
+            {
+                dialogError = System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex);
+                foreach (var modal in main.OwnedForms.Append(Form.ActiveForm).Distinct().Where(form => form?.Modal == true))
+                    modal.DialogResult = DialogResult.Cancel;
+            }
+        };
         var file = (ToolStripMenuItem)Assert.Single(main.Controls.OfType<MenuStrip>()).Items["fileToolStripMenuItem"];
         var entra = (ToolStripMenuItem)file.DropDownItems["connectUsingEntraToolStripMenuItem"];
+        driver.Start();
         entra.DropDownItems.Cast<ToolStripItem>().Single(item => item.Text == choice).PerformClick();
-        Assert.Null(dialogError);
+        dialogError?.Throw();
+        Assert.False(driver.Enabled, "The Entra menu did not open a modal dialog.");
     }
 
     private sealed class EntraCatalog(bool abandon) : QueueCatalog
