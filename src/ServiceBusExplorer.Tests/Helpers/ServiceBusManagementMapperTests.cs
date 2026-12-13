@@ -253,6 +253,18 @@ namespace ServiceBusExplorer.Tests.Helpers
         }
 
         [Fact]
+        public void RuleConversions_UseDefaultNameForUnnamedRule()
+        {
+            var source = new Legacy.RuleDescription();
+            Assert.Null(source.Name);
+
+            var options = ServiceBusManagementMapper.ToCreateOptions(source);
+
+            Assert.Equal(Legacy.RuleDescription.DefaultRuleName, options.Name);
+            Assert.Equal(Admin.CreateRuleOptions.DefaultRuleName, options.Name);
+        }
+
+        [Fact]
         public void RuleConversions_PreserveSqlFilterParametersAndSqlAction()
         {
             var sourceFilter = new Legacy.SqlFilter("amount > @limit");
@@ -266,6 +278,7 @@ namespace ServiceBusExplorer.Tests.Helpers
             };
 
             var nativeOptions = ServiceBusManagementMapper.ToCreateOptions(source);
+            Assert.Equal("sql-rule", nativeOptions.Name);
             var nativeFilter = Assert.IsType<Admin.SqlRuleFilter>(nativeOptions.Filter);
             Assert.Equal(17, nativeFilter.Parameters["@limit"]);
             Assert.Equal("premium", nativeFilter.Parameters["@category"]);
