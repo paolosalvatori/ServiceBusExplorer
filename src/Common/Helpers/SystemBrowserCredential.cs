@@ -73,11 +73,11 @@ namespace ServiceBusExplorer.Helpers
                 account = result.Account;
                 return result;
             }
-            catch (MsalException)
+            catch (MsalException ex)
             {
                 // MSAL exception messages can contain account and tenant details.
                 token.ThrowIfCancellationRequested();
-                throw new AuthenticationFailedException("Microsoft Entra sign-in failed. Reconnect to try again.");
+                throw new AuthenticationFailedException($"Microsoft Entra sign-in failed (MSAL error: {ex.ErrorCode}).");
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
