@@ -190,23 +190,50 @@ public sealed class PilotQueueTests
     });
 
     [Fact]
+    public Task NonSessionListenerHidesAutoRenewAndFitsReceiveMode() => OnDesktopThread(async () =>
+    {
+        using var main = new MainForm(null);
+        var (window, listener) = await OpenListenerAsync(main, new Broker());
+        var options = Find<Grouper>(listener, "grouperOptions");
+        var autoRenew = Find<Label>(options, "lblAutoRenewTimeout");
+        var timeout = Find<NumericTextBox>(options, "txtAutoRenewTimeout");
+        var label = Find<Label>(options, "lblReceiveMode");
+        var mode = Find<ComboBox>(options, "cboReceivedMode");
+        Assert.Equal("Auto-renew (sec):", autoRenew.Text);
+        Assert.Equal("Receive Mode:", label.Text);
+
+        AssertLayout();
+        // Exercise the narrow runner layout on larger desktops too.
+        window.ClientSize = new System.Drawing.Size(Math.Min(window.ClientSize.Width, 1024), window.ClientSize.Height);
+        AssertLayout();
+        await CloseAsync(window);
+        await CloseAsync(main);
+
+        void AssertLayout()
+        {
+            // Session fields keep their designer positions. Receive Mode is the last visible column.
+            Assert.False(autoRenew.Visible);
+            Assert.False(timeout.Visible);
+            foreach (var control in new Control[] { label, mode })
+            {
+                Assert.Same(options, control.Parent);
+                Assert.True(control.Visible, $"{control.Name} should be visible.");
+                Assert.True(control.Width > 0 && control.Height > 0 && options.ClientRectangle.Contains(control.Bounds),
+                    $"{control.Name} bounds {control.Bounds} should fit within {options.ClientRectangle}.");
+            }
+            Assert.True(label.Width >= label.PreferredSize.Width && label.Height >= label.PreferredSize.Height,
+                $"{label.Name} bounds {label.Bounds} should fit its preferred size {label.PreferredSize}.");
+        }
+    });
+
+    [Fact]
     public Task ListenerStartsInPeekLockAndCompletesThroughTheReceivedDelivery() => OnDesktopThread(async () =>
     {
         using var main = new MainForm(null);
         var broker = new Broker();
-        main.Show();
-        await ConnectAsync(main, broker);
-        var tree = Find<TreeView>(main, "serviceBusTreeView");
-        tree.SelectedNode = tree.Nodes[0].Nodes[0].Nodes["primary"];
-        FindActions(main).DropDownItems[1].PerformClick();
-        var window = Assert.Single(main.OwnedForms);
-        var listener = Assert.IsType<ListenerControl>(Assert.Single(window.Controls));
+        var (window, listener) = await OpenListenerAsync(main, broker);
         var mode = Find<ComboBox>(listener, "cboReceivedMode");
         Assert.False(mode.Enabled);
-        var autoRenew = Find<Label>(listener, "lblAutoRenewTimeout");
-        Assert.Equal("Auto-renew (sec):", autoRenew.Text);
-        Assert.True(autoRenew.Right <= autoRenew.Parent.ClientSize.Width,
-            "The auto-renew label should fit in the listener options at default size.");
         Assert.Equal("PeekLock", Assert.Single(mode.Items));
         Find<Button>(listener, "btnStart").PerformClick();
         Assert.NotNull(broker.Processor);
@@ -439,6 +466,17 @@ public sealed class PilotQueueTests
     private static Task ConnectAsync(MainForm main, Broker broker) =>
         main.ConnectAsync(() => new DesktopServiceBusConnection(broker, new QueueCatalog()),
             (connection, token) => connection.GetQueuesAsync(token));
+
+    private static async Task<(Form Window, ListenerControl Listener)> OpenListenerAsync(MainForm main, Broker broker)
+    {
+        main.Show();
+        await ConnectAsync(main, broker);
+        var tree = Find<TreeView>(main, "serviceBusTreeView");
+        tree.SelectedNode = tree.Nodes[0].Nodes[0].Nodes["primary"];
+        FindActions(main).DropDownItems[1].PerformClick();
+        var window = Assert.Single(main.OwnedForms);
+        return (window, Assert.IsType<ListenerControl>(Assert.Single(window.Controls)));
+    }
 
     private static async Task CloseAsync(Form form)
     {
