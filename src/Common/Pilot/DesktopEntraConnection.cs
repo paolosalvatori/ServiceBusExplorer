@@ -20,12 +20,16 @@ namespace ServiceBusExplorer.Helpers
 
         internal static InteractiveBrowserCredentialOptions CredentialOptions(string tenant, bool useBroker, IntPtr owner)
         {
-            if (!string.IsNullOrWhiteSpace(tenant) && !Guid.TryParse(tenant, out _))
-                throw new ArgumentException("Enter a tenant GUID or leave it blank.");
+            var tenantId = "organizations";
+            if (!string.IsNullOrWhiteSpace(tenant))
+            {
+                if (!Guid.TryParse(tenant, out var parsed)) throw new ArgumentException("Enter a tenant GUID or leave it blank.");
+                tenantId = parsed.ToString("D");
+            }
             if (useBroker && owner == IntPtr.Zero) throw new ArgumentException("Windows broker sign-in requires an owner window.");
             InteractiveBrowserCredentialOptions options = useBroker
                 ? new InteractiveBrowserCredentialBrokerOptions(owner) : new InteractiveBrowserCredentialOptions();
-            options.TenantId = string.IsNullOrWhiteSpace(tenant) ? "organizations" : tenant.Trim();
+            options.TenantId = tenantId;
             return options;
         }
 

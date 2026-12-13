@@ -57,8 +57,17 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
-        public MainForm(string logMessage) : this()
+        private readonly Func<string, Azure.Identity.InteractiveBrowserCredentialOptions, DesktopServiceBusConnection> createEntraConnection;
+        private readonly TimeSpan entraDiscoveryTimeout;
+
+        public MainForm(string logMessage) : this(logMessage, DesktopEntraConnection.Create, TimeSpan.FromMinutes(3)) { }
+
+        internal MainForm(string logMessage,
+            Func<string, Azure.Identity.InteractiveBrowserCredentialOptions, DesktopServiceBusConnection> createEntraConnection,
+            TimeSpan entraDiscoveryTimeout) : this()
         {
+            this.createEntraConnection = createEntraConnection;
+            this.entraDiscoveryTimeout = entraDiscoveryTimeout;
             ThemeManager.RegisterComponents(components);
             connectUsingEntraToolStripMenuItem.Text = "Connect with Microsoft Entra";
             connectUsingEntraToolStripMenuItem.DropDownItems.Add("System browser", null, async (_, __) => await ConnectEntraAsync(false));
@@ -166,6 +175,11 @@ namespace ServiceBusExplorer.Forms
             await ConnectAsync(connectionString);
         }
 
+        private sealed class EntraDiscoveryTimeoutException : TimeoutException
+        {
+            public EntraDiscoveryTimeoutException() : base("Microsoft Entra sign-in or queue discovery timed out. Connect again to retry.") { }
+        }
+
         private async Task ConnectEntraAsync(bool useBroker)
         {
             using var prompt = new ParameterForm("Connect with Microsoft Entra", new[] { "Public Azure namespace name", "Tenant ID (optional)" },
@@ -175,8 +189,16 @@ namespace ServiceBusExplorer.Forms
             {
                 var host = DesktopEntraConnection.NamespaceHost(prompt.ParameterValues[0]);
                 var options = DesktopEntraConnection.CredentialOptions(prompt.ParameterValues[1], useBroker, Handle);
-                await ConnectAsync(() => DesktopEntraConnection.Create(host, options),
-                    (candidate, token) => candidate.GetQueuesAsync(token));
+                await ConnectAsync(() => createEntraConnection(host, options), async (candidate, token) =>
+                {
+                    using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+                    deadline.CancelAfter(entraDiscoveryTimeout);
+                    try { return await candidate.GetQueuesAsync(deadline.Token); }
+                    catch (OperationCanceledException) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
+                    {
+                        throw new EntraDiscoveryTimeoutException();
+                    }
+                });
             }
             catch (ArgumentException ex) { WriteToLog(ex.Message); }
         }
@@ -236,6 +258,7 @@ namespace ServiceBusExplorer.Forms
             {
                 if (!closing) WriteToLog("Enter a valid namespace SAS connection string.");
             }
+            catch (EntraDiscoveryTimeoutException ex) { if (!closing) WriteToLog(ex.Message); }
             catch (Azure.RequestFailedException ex)
             {
                 if (!closing) WriteToLog($"Queue discovery failed (HTTP {ex.Status}). Check the namespace and discovery permissions.");

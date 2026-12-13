@@ -88,7 +88,7 @@ namespace ServiceBusExplorer.Forms
                 labelY += 48;
                 textBoxY += 48;
             }
-            textBoxList = mainPanel.Controls.Cast<Control>().Where(c => c is TextBox).ToList();
+            textBoxList = mainPanel.Controls.Cast<Control>().Where(c => c is TextBox).OrderBy(c => c.Tag).ToList();
             var delta = parameterNameList.Count*48;
             Size = new Size(Size.Width, Size.Height + delta);
             textBox_TextChanged(null, null);
@@ -155,7 +155,7 @@ namespace ServiceBusExplorer.Forms
 
         private void UploadCertificateForm_KeyPress(object sender, KeyPressEventArgs e)
         {
-            if (e.KeyChar == '\r' || e.KeyChar == '\n')
+            if (btnOk.Enabled && (e.KeyChar == '\r' || e.KeyChar == '\n'))
             {
                 btnOk_Click(null, null);
             }

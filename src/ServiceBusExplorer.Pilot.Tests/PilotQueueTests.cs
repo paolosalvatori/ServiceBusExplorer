@@ -21,6 +21,75 @@ public sealed class PilotQueueTests
     private const string NamespaceSas =
         "Endpoint=sb://pilot.servicebus.windows.net/;SharedAccessKeyName=offline;SharedAccessKey=b2ZmbGluZQ==";
 
+    [Theory]
+    [InlineData("System browser", "", false)]
+    [InlineData("Windows broker", "", false)]
+    [InlineData("System browser", "{AB123456-1234-1234-1234-123456789ABC}", false)]
+    [InlineData("Windows broker", "(AB123456-1234-1234-1234-123456789ABC)", false)]
+    [InlineData("System browser", "", true)]
+    public Task EntraMenuSubmitsTheSelectedModeAndDiscoversQueues(string choice, string tenant, bool abandon) => OnDesktopThread(async () =>
+    {
+        var broker = new Broker();
+        var catalog = new EntraCatalog(abandon);
+        string submittedHost = null;
+        Azure.Identity.InteractiveBrowserCredentialOptions submittedOptions = null;
+        using var main = new MainForm(null, (host, options) =>
+        {
+            submittedHost = host;
+            submittedOptions = options;
+            return new DesktopServiceBusConnection(broker, catalog);
+        }, abandon ? TimeSpan.FromMilliseconds(150) : TimeSpan.FromMinutes(3));
+        main.Show();
+        Exception dialogError = null;
+        main.BeginInvoke(new Action(() =>
+        {
+            var dialog = Assert.IsType<ParameterForm>(Assert.Single(main.OwnedForms));
+            try
+            {
+                var ok = Find<Button>(dialog, "btnOk");
+                Find<TextBox>(dialog, "txtTenant ID (optional)").Text = tenant;
+                Assert.False(ok.Enabled);
+                Find<TextBox>(dialog, "txtPublic Azure namespace name").Text = "sample-ns";
+                Assert.True(ok.Enabled);
+                ok.PerformClick();
+            }
+            catch (Exception ex) { dialogError = ex; dialog.DialogResult = DialogResult.Cancel; }
+        }));
+        var file = (ToolStripMenuItem)Assert.Single(main.Controls.OfType<MenuStrip>()).Items["fileToolStripMenuItem"];
+        var entra = (ToolStripMenuItem)file.DropDownItems["connectUsingEntraToolStripMenuItem"];
+        entra.DropDownItems.Cast<ToolStripItem>().Single(item => item.Text == choice).PerformClick();
+        Assert.Null(dialogError);
+        Assert.Equal("sample-ns.servicebus.windows.net", submittedHost);
+        Assert.Equal(choice == "System browser" ? typeof(Azure.Identity.InteractiveBrowserCredentialOptions) :
+            typeof(Azure.Identity.Broker.InteractiveBrowserCredentialBrokerOptions), submittedOptions.GetType());
+        Assert.Equal(tenant.Length == 0 ? "organizations" : "ab123456-1234-1234-1234-123456789abc", submittedOptions.TenantId);
+        Assert.True(catalog.RequestToken.CanBeCanceled);
+        if (abandon)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (!broker.Disposed) await Task.Delay(10, timeout.Token);
+            Assert.True(catalog.RequestToken.IsCancellationRequested);
+            await ConnectAsync(main, new Broker());
+        }
+        Assert.NotEmpty(Find<TreeView>(main, "serviceBusTreeView").Nodes.Find("primary", true));
+        await CloseAsync(main);
+    });
+
+    private sealed class EntraCatalog(bool abandon) : QueueCatalog
+    {
+        internal CancellationToken RequestToken;
+        public override AsyncPageable<QueueProperties> GetQueuesAsync(CancellationToken cancellationToken = default)
+        {
+            RequestToken = cancellationToken;
+            if (!abandon) return base.GetQueuesAsync(cancellationToken);
+            return new DeferredPages<QueueProperties>(async () =>
+            {
+                await Task.Delay(Timeout.Infinite, cancellationToken);
+                throw new InvalidOperationException();
+            });
+        }
+    }
+
     [Fact]
     public async Task AcceptsANamespaceKeyWithoutOpeningANetworkConnection()
     {
