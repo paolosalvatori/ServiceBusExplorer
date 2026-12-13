@@ -1,0 +1,105 @@
+name: .NET 10 Windows pilot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pilot:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+          architecture: x64
+
+      - name: Select and verify the Windows x64 toolchain
+        run: |
+          # Confine SDK selection to this checkout, even when newer SDKs are installed.
+          '{"sdk":{"version":"10.0.100","rollForward":"latestFeature","allowPrerelease":false}}' | Set-Content global.json
+          $sha = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the checked-out commit.' }
+          $sdk = dotnet --version
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve the .NET SDK.' }
+          $runtimes = dotnet --list-runtimes | ForEach-Object {
+            if ($_ -match '^(Microsoft\.(NETCore|WindowsDesktop)\.App 10\.0\.\d+) ') { $Matches[1] }
+          }
+          @(
+            "Commit: $sha"
+            "Runner: $env:RUNNER_OS $env:RUNNER_ARCH"
+            "SDK: $sdk"
+            $runtimes
+          ) | Set-Content "$env:RUNNER_TEMP/build.txt"
+          if ($env:RUNNER_ARCH -ne 'X64' -or $sdk -notmatch '^10\.0\.\d+$' -or
+              !($runtimes -match '^Microsoft\.WindowsDesktop\.App ')) {
+            throw 'Expected Windows x64 with the .NET 10 SDK and Desktop Runtime.'
+          }
+
+      - name: Build the opt-in pilot
+        run: dotnet build src/ServiceBusExplorer/ServiceBusExplorer.Pilot.csproj -c Release
+
+      - name: Run the full pilot suite
+        id: tests
+        run: >-
+          dotnet test src/ServiceBusExplorer.Pilot.Tests -c Release
+          --logger 'trx;LogFileName=pilot.trx' --results-directory "$env:RUNNER_TEMP/raw"
+
+      - name: Check test totals and sanitize the TRX
+        if: always() && steps.tests.outcome != 'skipped'
+        run: |
+          [xml]$trx = Get-Content "$env:RUNNER_TEMP/raw/pilot.trx" -Raw -ErrorAction Stop
+          $run = $trx.TestRun
+          $summary = $run.ResultSummary
+          $counts = $summary.Counters
+          # VSTest leaves notExecuted at zero even for skipped xUnit cases.
+          $skipped = [int]$counts.total - [int]$counts.executed
+          @(
+            if ($summary.Output.StdOut -match 'xUnit\.net .* \((\d+-bit \.NET [\d.]+)\)') {
+              "Test runtime: $($Matches[1])"
+            }
+            "Total: $($counts.total), executed: $($counts.executed), passed: $($counts.passed), failed: $($counts.failed), skipped: $skipped"
+          ) | Add-Content "$env:RUNNER_TEMP/build.txt"
+          Get-Content "$env:RUNNER_TEMP/build.txt" | ForEach-Object { "- $_" >> $env:GITHUB_STEP_SUMMARY }
+
+          # Keep structured results. Drop output, stack traces, deployment info and attachments.
+          $run.name = 'Windows pilot'
+          $run.RemoveAttribute('runUser')
+          # Snapshot the selection before mutating the XML tree.
+          foreach ($node in @($run.SelectNodes('.//*'))) {
+            if ($node.LocalName -notin 'Times', 'Results', 'UnitTestResult', 'TestDefinitions', 'UnitTest',
+                'Execution', 'TestMethod', 'TestEntries', 'TestEntry', 'TestLists', 'TestList', 'ResultSummary', 'Counters') {
+              [void]$node.ParentNode.RemoveChild($node)
+            }
+          }
+          # Theory display names can include connection-string arguments.
+          foreach ($result in $run.Results.UnitTestResult) {
+            $result.computerName = 'windows-x64'
+            $result.testName = $result.testName.Split('(')[0]
+            $result.RemoveAttribute('relativeResultsDirectory')
+          }
+          foreach ($test in $run.TestDefinitions.UnitTest) {
+            $test.name = $test.name.Split('(')[0]
+            $test.storage = [IO.Path]::GetFileName($test.storage)
+            $test.TestMethod.codeBase = [IO.Path]::GetFileName($test.TestMethod.codeBase)
+          }
+          $trx.Save("$env:RUNNER_TEMP/pilot.trx")
+          if ([int]$counts.executed -le 0 -or [int]$counts.failed -gt 0) {
+            throw 'The pilot must execute tests without failures.'
+          }
+
+      - name: Upload validation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: net10-pilot-windows
+          retention-days: 3
+          path: |
+            ${{ runner.temp }}/build.txt
+            ${{ runner.temp }}/pilot.trx
