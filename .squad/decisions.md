@@ -6,6 +6,24 @@ The opt-in Windows pilot targets .NET 10 LTS (`net10.0-windows`) per [upstream #
 
 ## Active Decisions
 
+### 2026-12-13 — Preserve the approved .NET 10 pilot boundary
+**By:** Squad Independent Reviewer (design approval, 2026-12-10)
+**References:** [fork #19](https://github.com/larrycaw/ServiceBusExplorer/issues/19), [fork PR #24](https://github.com/larrycaw/ServiceBusExplorer/pull/24), [verified queue-pilot merge](https://github.com/larrycaw/ServiceBusExplorer/commit/0761a48ec47440e06952ba4c843834cd69ff4b3c)
+**Decision:** Keep the Windows x64 pilot opt-in and framework-dependent. The first slice uses namespace SAS and discovered non-session queues: Peek is read-only, a separate composer sends fresh messages to its bound queue, and the listener completes deliveries in PeekLock. Ordinary pilot use must not persist credentials or theme changes into Framework settings. Keep `net472` as release default and rollback until the full pilot is demonstrated and maintainers approve cutover. This records the revised approval, not the earlier rejected design or a limit on later independently validated features.
+
+### 2026-12-13 — Split Windows layout checks from live behavior
+**References:** [fork PR #27](https://github.com/larrycaw/ServiceBusExplorer/pull/27), [fork PR #28](https://github.com/larrycaw/ServiceBusExplorer/pull/28), [hosted failure](https://github.com/larrycaw/ServiceBusExplorer/actions/runs/49047881219), [verified hosted pass](https://github.com/larrycaw/ServiceBusExplorer/actions/runs/49050033305)
+**Decision:** Keep pilot CI manual, Windows x64, and separate from Framework release checks. Verify the artifact and test results against the exact commit. Assert layout only for visible controls; test intentionally hidden controls as hidden. Keep the PeekLock settlement regression independent of layout. The first hosted failure measured a hidden auto-renew label before listener startup, not a settlement failure. The corrected hosted run passed all 23 tests at merge `cf0afa1f3060529c5ae07cf0a6d222d59feeac57`. Hosted CI is not a substitute for disposable live Azure checks.
+
+### 2026-12-13 — Record the topic and subscription live-verification pass
+**By:** Squad Independent Reviewer
+**References:** [fork PR #29](https://github.com/larrycaw/ServiceBusExplorer/pull/29), [verified merge](https://github.com/larrycaw/ServiceBusExplorer/commit/c640e5c65138f8cc6f7c7ba1330e23530693b2d3), [Framework test follow-up](https://github.com/larrycaw/ServiceBusExplorer/issues/31)
+**Result:** The live desktop run at `c640e5c` superseded the earlier credential blocker. Direct right-click opened the intended subscription even when another topic had the same subscription name; independent Peeks confirmed unchanged message bodies, sequence numbers, and delivery counts. Session entities were excluded, existing queue actions stayed available, and all seven disposable fixtures were confirmed absent. Offline pilot tests passed 33/33. Intermittent Framework failures are tracked separately. This validates #29, not later listener changes or cutover.
+
+### 2026-12-13 — Treat designer source review and IDE round-trip as separate checks
+**References:** [fork PR #24](https://github.com/larrycaw/ServiceBusExplorer/pull/24)
+**Decision:** A source review of removing redundant marker-color initialization and resources can establish default color equivalence, but not designer behavior. Record visual loading and save/reopen separately, including unexpected resource regeneration or DPI settings changes. Do not use the source-only verdict to tick a designer validation gate.
+
 ### 2026-11-30T00-58-20: Allocate reasoning effort by role for ServiceBusExplorer
 **By:** Human
 **What:** Allocate reasoning effort by role for ServiceBusExplorer
