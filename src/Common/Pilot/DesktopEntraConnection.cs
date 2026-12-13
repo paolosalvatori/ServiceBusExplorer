@@ -1,0 +1,37 @@
+using System;
+using Azure.Identity;
+using Azure.Identity.Broker;
+using Azure.Messaging.ServiceBus;
+using Azure.Messaging.ServiceBus.Administration;
+
+namespace ServiceBusExplorer.Helpers
+{
+    internal static class DesktopEntraConnection
+    {
+        internal static string NamespaceHost(string name)
+        {
+            name = name?.Trim();
+            if (string.IsNullOrEmpty(name) || name.Contains('.') || Uri.CheckHostName(name) != UriHostNameType.Dns ||
+                !System.Text.RegularExpressions.Regex.IsMatch(name, @"^[a-zA-Z][a-zA-Z0-9-]{4,48}[a-zA-Z0-9]$"))
+                throw new ArgumentException("Enter the public Azure namespace name without a domain or path.");
+            return name + ".servicebus.windows.net";
+        }
+
+        internal static InteractiveBrowserCredentialOptions CredentialOptions(string tenant, bool useBroker, IntPtr owner)
+        {
+            if (!string.IsNullOrWhiteSpace(tenant) && !Guid.TryParse(tenant, out _))
+                throw new ArgumentException("Enter a tenant GUID or leave it blank.");
+            if (useBroker && owner == IntPtr.Zero) throw new ArgumentException("Windows broker sign-in requires an owner window.");
+            InteractiveBrowserCredentialOptions options = useBroker
+                ? new InteractiveBrowserCredentialBrokerOptions(owner) : new InteractiveBrowserCredentialOptions();
+            options.TenantId = string.IsNullOrWhiteSpace(tenant) ? "organizations" : tenant.Trim();
+            return options;
+        }
+
+        internal static DesktopServiceBusConnection Create(string host, InteractiveBrowserCredentialOptions options)
+        {
+            var credential = new InteractiveBrowserCredential(options);
+            return new DesktopServiceBusConnection(new ServiceBusClient(host, credential), new ServiceBusAdministrationClient(host, credential));
+        }
+    }
+}

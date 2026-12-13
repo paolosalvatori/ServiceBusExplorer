@@ -60,7 +60,9 @@ namespace ServiceBusExplorer.Forms
         public MainForm(string logMessage) : this()
         {
             ThemeManager.RegisterComponents(components);
-            connectUsingEntraToolStripMenuItem.Visible = false;
+            connectUsingEntraToolStripMenuItem.Text = "Connect with Microsoft Entra";
+            connectUsingEntraToolStripMenuItem.DropDownItems.Add("System browser", null, async (_, __) => await ConnectEntraAsync(false));
+            connectUsingEntraToolStripMenuItem.DropDownItems.Add("Windows broker", null, async (_, __) => await ConnectEntraAsync(true));
             savedConnectionsToolStripMenuItem.Visible = false;
             logOutFromEntraToolStripMenuItem.Visible = false;
             manageArmEventHubMenuItem.Visible = false;
@@ -164,6 +166,21 @@ namespace ServiceBusExplorer.Forms
             await ConnectAsync(connectionString);
         }
 
+        private async Task ConnectEntraAsync(bool useBroker)
+        {
+            using var prompt = new ParameterForm("Connect with Microsoft Entra", new[] { "Public Azure namespace name", "Tenant ID (optional)" },
+                new[] { "", "" }, new[] { false, true });
+            if (prompt.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                var host = DesktopEntraConnection.NamespaceHost(prompt.ParameterValues[0]);
+                var options = DesktopEntraConnection.CredentialOptions(prompt.ParameterValues[1], useBroker, Handle);
+                await ConnectAsync(() => DesktopEntraConnection.Create(host, options),
+                    (candidate, token) => candidate.GetQueuesAsync(token));
+            }
+            catch (ArgumentException ex) { WriteToLog(ex.Message); }
+        }
+
         private Task ConnectAsync(string connectionString)
         {
             return ConnectAsync(() => new DesktopServiceBusConnection(connectionString),
@@ -221,7 +238,7 @@ namespace ServiceBusExplorer.Forms
             }
             catch (Azure.RequestFailedException ex)
             {
-                if (!closing) WriteToLog($"Queue discovery failed (HTTP {ex.Status}). Check the namespace and SAS policy permissions.");
+                if (!closing) WriteToLog($"Queue discovery failed (HTTP {ex.Status}). Check the namespace and discovery permissions.");
             }
             catch (Exception ex)
             {

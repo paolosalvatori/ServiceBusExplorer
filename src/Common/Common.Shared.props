@@ -18,9 +18,9 @@
 
     <PackageReference Include="Microsoft.Azure.NotificationHubs" Condition="'$(IsDesktopPilot)' != 'true'" />
 
-    <PackageReference Include="Azure.Identity" Condition="'$(IsDesktopPilot)' != 'true'" />
+    <PackageReference Include="Azure.Identity" />
 
-    <PackageReference Include="Azure.Identity.Broker" Condition="'$(IsDesktopPilot)' != 'true'" />
+    <PackageReference Include="Azure.Identity.Broker" />
 
     <PackageReference Include="Azure.ResourceManager.EventHubs" Condition="'$(IsDesktopPilot)' != 'true'" />
 
