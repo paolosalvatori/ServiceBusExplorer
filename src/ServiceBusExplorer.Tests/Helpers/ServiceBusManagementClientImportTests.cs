@@ -16,6 +16,21 @@ namespace ServiceBusExplorer.Tests.Helpers
     {
         private static readonly XNamespace ImportSchema = "http://schemas.microsoft.com/servicebusexplorer";
 
+        [Theory]
+        [InlineData("TopicPath", "sample", true)]
+        [InlineData("TopicPath", "other", false)]
+        [InlineData("TopicPath", "Sample", false)]
+        [InlineData("EventHubPath", "sample", true)]
+        [InlineData("EventHubPath", "other", false)]
+        [InlineData("EventHubPath", "Sample", false)]
+        public void ChildParentPathValidationRequiresAnExactOrdinalMatch(string fieldName, string fieldValue, bool expected)
+        {
+            var field = ImportSchema + fieldName;
+            var path = new XElement(field, fieldValue);
+
+            ImportExportHelper.IsMatchingChildParentPath(path, field, "sample").Should().Be(expected);
+        }
+
         [Fact]
         public void ImportMatchingConsumerGroupCreatesItUnderTheEnclosingHubAndKeepsMetadata()
         {

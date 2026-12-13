@@ -381,14 +381,17 @@ namespace ServiceBusExplorer.Helpers
             {
                 var childPaths = child.Elements().Where(element => element.Name.LocalName == childParentPathName.LocalName).ToArray();
                 if (childPaths.Length != 1 ||
-                    childPaths[0].Name != childParentPathName ||
-                    childPaths[0].HasElements ||
-                    !string.Equals(childPaths[0].Value, parentPaths[0].Value, StringComparison.Ordinal))
+                    !IsMatchingChildParentPath(childPaths[0], childParentPathName, parentPaths[0].Value))
                 {
                     throw new NotSupportedException("Nested entity parent paths must exactly match their enclosing entity. No entities were changed.");
                 }
             }
         }
+
+        internal static bool IsMatchingChildParentPath(XElement path, XName expectedName, string parentPath) =>
+            path.Name == expectedName &&
+            !path.HasElements &&
+            string.Equals(path.Value, parentPath, StringComparison.Ordinal);
 
         // Standard reports the sum of sixteen 1–5 GiB partitions. Premium can report
         // the same numerical capacities, so the size alone cannot identify a tier.
