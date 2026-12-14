@@ -374,7 +374,7 @@ namespace ServiceBusExplorer.Helpers
                 parentPaths[0].HasElements ||
                 string.IsNullOrWhiteSpace(parentPaths[0].Value))
             {
-                throw new NotSupportedException("Nested entity parent paths must exactly match their enclosing entity. No entities were changed.");
+                throw new NotSupportedException(DescribeNestedPathError(parent, children[0], parentPathName));
             }
 
             foreach (var child in children)
@@ -383,7 +383,7 @@ namespace ServiceBusExplorer.Helpers
                 if (childPaths.Length != 1 ||
                     !IsMatchingChildParentPath(childPaths[0], childParentPathName, parentPaths[0].Value))
                 {
-                    throw new NotSupportedException("Nested entity parent paths must exactly match their enclosing entity. No entities were changed.");
+                    throw new NotSupportedException(DescribeNestedPathError(parent, child, parentPathName));
                 }
             }
         }
@@ -391,7 +391,35 @@ namespace ServiceBusExplorer.Helpers
         internal static bool IsMatchingChildParentPath(XElement path, XName expectedName, string parentPath) =>
             path.Name == expectedName &&
             !path.HasElements &&
-            string.Equals(path.Value, parentPath, StringComparison.Ordinal);
+            string.Equals(path.Value, parentPath, StringComparison.OrdinalIgnoreCase);
+
+        internal static string DescribeNestedPathError(XElement parent, XElement child, XName parentPathName)
+        {
+            var path = ReadNestedEntityLabel(parent, parentPathName);
+            var name = ReadNestedEntityLabel(child, XName.Get(Name, Namespace));
+            return $"Invalid nested entity parent paths: {parent.Name.LocalName} path '{path}', " +
+                   $"{child.Name.LocalName} name '{name}'. No entities were changed.";
+        }
+
+        private static string ReadNestedEntityLabel(XElement entity, XName fieldName)
+        {
+            // Don't echo ambiguous fields, nested XML, or control characters from an import file.
+            var fields = entity.Elements().Where(element => element.Name.LocalName == fieldName.LocalName).Take(2).ToArray();
+            if (fields.Length != 1 || fields[0].Name != fieldName || fields[0].HasElements)
+            {
+                return "(missing or invalid)";
+            }
+
+            var value = fields[0].Value;
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return "(missing or invalid)";
+            }
+
+            const int maxLength = 256;
+            var label = new string(value.Take(maxLength).Select(character => char.IsControl(character) ? ' ' : character).ToArray());
+            return value.Length > maxLength ? label + "..." : label;
+        }
 
         // Standard reports the sum of sixteen 1–5 GiB partitions. Premium can report
         // the same numerical capacities, so the size alone cannot identify a tier.
