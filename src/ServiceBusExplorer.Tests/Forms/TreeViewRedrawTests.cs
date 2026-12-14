@@ -60,6 +60,16 @@ namespace ServiceBusExplorer.Tests.Forms
 
         private sealed class RedrawTreeView : TreeView
         {
+            public string NativeClassName { get; set; }
+            protected override CreateParams CreateParams
+            {
+                get
+                {
+                    var parameters = base.CreateParams;
+                    if (NativeClassName != null) parameters.ClassName = NativeClassName;
+                    return parameters;
+                }
+            }
             public List<bool> RedrawMessages { get; } = new List<bool>();
             public void RecreateWindow() => RecreateHandle();
             protected override void WndProc(ref Message message)
@@ -204,8 +214,8 @@ namespace ServiceBusExplorer.Tests.Forms
                     ThemeManager.SystemColorsProvider = () => Array.Empty<int>();
                     ThemeManager.SetThemeMode(ThemeMode.Dark);
                     using (var host = new Form())
-                    using (var tree = new RedrawTreeView())
-                    using (var list = new ListView())
+                    using (var tree = new RedrawTreeView { NativeClassName = nativeControls.TreeViewClassName })
+                    using (var list = new NativeListView(nativeControls.ListViewClassName))
                     using (var timeout = new System.Windows.Forms.Timer { Interval = 10000 })
                     {
                         host.Controls.Add(tree);
@@ -262,11 +272,75 @@ namespace ServiceBusExplorer.Tests.Forms
             return completed.Task;
         }
 
+        private sealed class NativeListView : ListView
+        {
+            private readonly string nativeClassName;
+            public NativeListView(string nativeClassName) => this.nativeClassName = nativeClassName;
+            protected override CreateParams CreateParams
+            {
+                get
+                {
+                    var parameters = base.CreateParams;
+                    if (nativeClassName != null) parameters.ClassName = nativeClassName;
+                    return parameters;
+                }
+            }
+        }
+
         private static void AssertBufferFlag(Control control, int message, int flag, string phase)
         {
             var styles = NativeMethods.SendMessage(control.Handle, message, 0, 0);
             Assert.True((styles & flag) != 0,
                 $"{phase}: expected buffer flag 0x{flag:X}, actual native styles 0x{styles:X}; theme {ThemeManager.Mode}; {CommonControlsActivationScope.Describe(control)}.");
+        }
+
+        [Fact]
+        public void NativeBufferingWorksAfterWinFormsClassesWereInitializedBeforeVisualStyles()
+        {
+            // A fresh domain resets WinForms' static class cache, independently of
+            // which controls the Visual Studio testhost has already constructed.
+            // Use the original output directory: VS may shadow-copy the test DLL
+            // without the referenced ServiceBusExplorer.exe.
+            var assembly = new Uri(typeof(TreeViewRedrawTests).Assembly.CodeBase).LocalPath;
+            var domain = AppDomain.CreateDomain("Native controls initialized without visual styles", null,
+                new AppDomainSetup
+                {
+                    ApplicationBase = System.IO.Path.GetDirectoryName(assembly),
+                    ConfigurationFile = assembly + ".config"
+                });
+            try
+            {
+                var runner = (PreviouslyInitializedControlsRunner)domain.CreateInstanceFromAndUnwrap(
+                    assembly, typeof(PreviouslyInitializedControlsRunner).FullName);
+                runner.VerifyBuffering();
+            }
+            finally { AppDomain.Unload(domain); }
+        }
+
+        public sealed class PreviouslyInitializedControlsRunner : MarshalByRefObject
+        {
+            public void VerifyBuffering()
+            {
+                Exception failure = null;
+                var thread = new Thread(() =>
+                {
+                    try
+                    {
+                        using (var tree = new TreeView())
+                        using (var list = new ListView())
+                        {
+                            _ = tree.Handle;
+                            _ = list.Handle;
+                        }
+                        new TreeViewRedrawTests().NativeDarkTreeAndListBufferTheirPaints();
+                    }
+                    catch (Exception exception) { failure = exception; }
+                });
+                thread.SetApartmentState(ApartmentState.STA);
+                thread.Start();
+                thread.Join();
+                if (failure != null) ExceptionDispatchInfo.Capture(failure).Throw();
+            }
         }
 
         [Fact]
