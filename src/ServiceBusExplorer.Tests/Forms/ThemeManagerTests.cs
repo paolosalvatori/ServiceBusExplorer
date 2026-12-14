@@ -499,6 +499,73 @@ namespace ServiceBusExplorer.Tests.Forms
             });
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReplaceHostedContent_WhenLayoutHandlerThrows_ResumesContentAndHost(bool hostThrows)
+        {
+            RunOnSta(() =>
+            {
+                using var form = new ThemedForm { ClientSize = new Size(400, 300) };
+                using var host = new LayoutCleanupPanel { Dock = DockStyle.Fill };
+                form.Controls.Add(host);
+                form.Show();
+                host.RedrawMessages.Clear();
+                var expected = new InvalidOperationException("Hosted view layout failed.");
+                var throwLayout = false;
+                var hostLayouts = 0;
+                var contentLayouts = 0;
+                LayoutCleanupPanel content = null;
+                host.Layout += (_, __) =>
+                {
+                    ++hostLayouts;
+                    if (throwLayout && hostThrows) throw expected;
+                };
+                Action replace = () => ThemeManager.ReplaceHostedContent(host,
+                    () =>
+                    {
+                        content = new LayoutCleanupPanel();
+                        content.Layout += (_, __) =>
+                        {
+                            ++contentLayouts;
+                            if (throwLayout && !hostThrows) throw expected;
+                        };
+                        return content;
+                    }, view =>
+                    {
+                        _ = view.Handle;
+                        view.Size = new Size(200, 100);
+                        view.Controls.Add(new Button { Dock = DockStyle.Fill });
+                        host.Padding = new Padding(3);
+                        throwLayout = true;
+                    });
+
+                replace.Should().Throw<InvalidOperationException>().Which.Should().BeSameAs(expected);
+                throwLayout = false;
+                host.RedrawMessages.Should().Equal(false, true);
+                content.RedrawMessages.Should().Equal(false, true);
+                host.Visible.Should().BeTrue();
+                content.Visible.Should().BeTrue();
+                var previousHostLayouts = hostLayouts;
+                var previousContentLayouts = contentLayouts;
+                host.PerformLayout();
+                content.PerformLayout();
+                hostLayouts.Should().BeGreaterThan(previousHostLayouts, "the host must no longer have layout suspended");
+                contentLayouts.Should().BeGreaterThan(previousContentLayouts, "the content must no longer have layout suspended");
+                form.Close();
+            });
+        }
+
+        private sealed class LayoutCleanupPanel : Panel
+        {
+            public System.Collections.Generic.List<bool> RedrawMessages { get; } = new System.Collections.Generic.List<bool>();
+            protected override void WndProc(ref Message message)
+            {
+                if (message.Msg == 0xB) RedrawMessages.Add(message.WParam != IntPtr.Zero);
+                base.WndProc(ref message);
+            }
+        }
+
         [Fact]
         public void ReplaceHostedContent_WhenFactoryReturnsNull_ThrowsAndResumesHostDrawing()
         {

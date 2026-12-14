@@ -35,11 +35,15 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             if (!host.IsHandleCreated && !controls.TryGetValue(host, out _))
                 throw new InvalidOperationException("Register handleless hosts on their UI thread before replacing content.");
 
-            host.SuspendLayout();
-            host.SuspendDrawing();
             T content = null;
+            var hostDrawingSuspended = false;
+            var contentDrawingSuspended = false;
+            var contentLayoutSuspended = false;
+            host.SuspendLayout();
             try
             {
+                host.SuspendDrawing();
+                hostDrawingSuspended = true;
                 foreach (var child in host.Controls.Cast<Control>().ToArray())
                     child.Dispose();
                 host.Controls.Clear();
@@ -50,7 +54,9 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                     throw new InvalidOperationException("The hosted content factory returned null.");
 
                 content.SuspendDrawing();
+                contentDrawingSuspended = true;
                 content.SuspendLayout();
+                contentLayoutSuspended = true;
                 configureContent?.Invoke(content);
                 Apply(content);
                 host.Controls.Add(content);
@@ -69,16 +75,28 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             {
                 try
                 {
-                    if (content != null && !content.IsDisposed)
+                    try
                     {
-                        content.ResumeLayout(true);
-                        content.ResumeDrawing();
+                        if (contentLayoutSuspended && !content.IsDisposed)
+                            content.ResumeLayout(true);
                     }
-                    host.ResumeLayout(true);
+                    finally
+                    {
+                        if (contentDrawingSuspended && !content.IsDisposed)
+                            content.ResumeDrawing();
+                    }
                 }
                 finally
                 {
-                    host.ResumeDrawing();
+                    try
+                    {
+                        host.ResumeLayout(true);
+                    }
+                    finally
+                    {
+                        if (hostDrawingSuspended)
+                            host.ResumeDrawing();
+                    }
                 }
             }
         }
