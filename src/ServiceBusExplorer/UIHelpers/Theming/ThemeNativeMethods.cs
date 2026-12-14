@@ -28,6 +28,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
         {
             public IntPtr Handle;
             public bool Dark;
+            public bool DarkScrollBars;
         }
 
         internal static void ApplyInputTheme(Control control, bool newHandle = false)
@@ -39,14 +40,23 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             {
                 state.Handle = control.Handle;
                 state.Dark = false;
+                state.DarkScrollBars = false;
             }
             var dark = ThemeManager.IsDark;
-            if (state.Dark == dark) return;
-            // Empty theme names disable the native hot border. Null restores the OS theme.
-            // Our palette supplies the dark surface and border without a light hover frame first.
-            var result = SetWindowTheme(control.Handle, dark ? string.Empty : null, dark ? string.Empty : null);
+            var darkScrollBars = dark &&
+                ((control is TextBox textBox && textBox.Multiline && textBox.ScrollBars != ScrollBars.None) ||
+                 (control is RichTextBox richTextBox && richTextBox.Multiline && richTextBox.ScrollBars != RichTextBoxScrollBars.None));
+            if (state.Dark == dark && state.DarkScrollBars == darkScrollBars) return;
+            // Preserve native dark scrollbars on multiline editors. Other inputs
+            // disable the native hot border; null restores the OS theme in Light/HC.
+            var applicationName = darkScrollBars ? "DarkMode_Explorer" : dark ? string.Empty : null;
+            var classList = dark && !darkScrollBars ? string.Empty : null;
+            var result = SetWindowTheme(control.Handle, applicationName, classList);
             if (result >= 0)
+            {
                 state.Dark = dark;
+                state.DarkScrollBars = darkScrollBars;
+            }
             else
                 Trace.WriteLine($"Unable to apply input theme (HRESULT 0x{result:X8}).");
         }
