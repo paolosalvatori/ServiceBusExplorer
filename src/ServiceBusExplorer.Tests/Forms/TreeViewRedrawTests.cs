@@ -158,20 +158,31 @@ namespace ServiceBusExplorer.Tests.Forms
         {
             RunOnSta(() =>
             {
-                ThemeManager.SetThemeMode(mode);
-                using (var form = new ThemedForm())
-                using (var tabs = new PaintTabControl { Dock = DockStyle.Fill })
+                var originalContrast = ThemeManager.HighContrastProvider;
+                var originalMode = ThemeManager.Mode;
+                try
                 {
-                    tabs.TabPages.Add("One");
-                    tabs.TabPages.Add("Two");
-                    form.Controls.Add(tabs);
-                    form.Show();
-                    Application.DoEvents();
-                    tabs.PrintCalls = 0;
-                    tabs.Invalidate();
-                    tabs.Update();
-                    Assert.Equal(buffered, tabs.PrintCalls > 0);
-                    form.Close();
+                    ThemeManager.HighContrastProvider = () => false;
+                    ThemeManager.SetThemeMode(mode);
+                    using (var form = new ThemedForm())
+                    using (var tabs = new PaintTabControl { Dock = DockStyle.Fill })
+                    {
+                        tabs.TabPages.Add("One");
+                        tabs.TabPages.Add("Two");
+                        form.Controls.Add(tabs);
+                        form.Show();
+                        Application.DoEvents();
+                        tabs.PrintCalls = 0;
+                        tabs.Invalidate();
+                        tabs.Update();
+                        Assert.Equal(buffered, tabs.PrintCalls > 0);
+                        form.Close();
+                    }
+                }
+                finally
+                {
+                    ThemeManager.HighContrastProvider = originalContrast;
+                    ThemeManager.SetThemeMode(originalMode);
                 }
             });
         }
@@ -181,6 +192,7 @@ namespace ServiceBusExplorer.Tests.Forms
         {
             RunOnSta(() =>
             {
+                using var nativeControls = new CommonControlsActivationScope();
                 var originalMode = ThemeManager.Mode;
                 var originalContrast = ThemeManager.HighContrastProvider;
                 var originalDark = ThemeManager.SystemDarkThemeProvider;
@@ -196,6 +208,8 @@ namespace ServiceBusExplorer.Tests.Forms
                     using (var list = new ListView())
                     using (var timeout = new System.Windows.Forms.Timer { Interval = 10000 })
                     {
+                        host.Controls.Add(tree);
+                        host.Controls.Add(list);
                         Exception failure = null;
                         timeout.Tick += (_, __) =>
                         {
@@ -252,7 +266,23 @@ namespace ServiceBusExplorer.Tests.Forms
         {
             var styles = NativeMethods.SendMessage(control.Handle, message, 0, 0);
             Assert.True((styles & flag) != 0,
-                $"{phase}: expected buffer flag 0x{flag:X}, actual native styles 0x{styles:X}; theme {ThemeManager.Mode}.");
+                $"{phase}: expected buffer flag 0x{flag:X}, actual native styles 0x{styles:X}; theme {ThemeManager.Mode}; {CommonControlsActivationScope.Describe(control)}.");
+        }
+
+        [Fact]
+        public void NativeBufferingWorksWithWindowsVisualStyleRenderingDisabled()
+        {
+            RunOnSta(() =>
+            {
+                var originalState = Application.VisualStyleState;
+                try
+                {
+                    Application.VisualStyleState = System.Windows.Forms.VisualStyles.VisualStyleState.NoneEnabled;
+                    Assert.False(Application.RenderWithVisualStyles);
+                    NativeDarkTreeAndListBufferTheirPaints();
+                }
+                finally { Application.VisualStyleState = originalState; }
+            });
         }
 
         [Theory]
@@ -272,6 +302,29 @@ namespace ServiceBusExplorer.Tests.Forms
             {
                 ThemeManager.HighContrastProvider = original;
                 ThemeManager.SetThemeMode(ThemeMode.Light);
+            }
+        }
+
+        [Fact]
+        public void InputAndTabTestsRestoreAPreviouslyEnabledHighContrastProvider()
+        {
+            var originalContrast = ThemeManager.HighContrastProvider;
+            var originalMode = ThemeManager.Mode;
+            Func<bool> enabledContrast = () => true;
+            try
+            {
+                ThemeManager.HighContrastProvider = enabledContrast;
+                NativeInputThemeIsChangedOnceAndRestoredInLightMode();
+                Assert.Same(enabledContrast, ThemeManager.HighContrastProvider);
+                TabPaintUsesOffscreenNativeRenderingOnlyInDarkMode(ThemeMode.Dark, true);
+                Assert.Same(enabledContrast, ThemeManager.HighContrastProvider);
+                TabPaintUsesOffscreenNativeRenderingOnlyInDarkMode(ThemeMode.Light, false);
+                Assert.Same(enabledContrast, ThemeManager.HighContrastProvider);
+            }
+            finally
+            {
+                ThemeManager.HighContrastProvider = originalContrast;
+                ThemeManager.SetThemeMode(originalMode);
             }
         }
 
@@ -299,25 +352,36 @@ namespace ServiceBusExplorer.Tests.Forms
         {
             RunOnSta(() =>
             {
-                ThemeManager.SetThemeMode(ThemeMode.Light);
-                using (var input = new ThemeTextBox())
+                var originalContrast = ThemeManager.HighContrastProvider;
+                var originalMode = ThemeManager.Mode;
+                try
                 {
-                    var handle = input.Handle;
-                    ThemeManager.Register(input);
-                    Assert.Equal(0, input.ThemeChanges);
-                    ThemeManager.SetThemeMode(ThemeMode.Dark);
-                    Assert.True(input.ThemeChanges > 0);
-                    var darkChanges = input.ThemeChanges;
-                    ThemeManager.Apply(input);
-                    Assert.Equal(darkChanges, input.ThemeChanges);
-                    input.RecreateWindow();
-                    Assert.True(input.ThemeChanges > darkChanges);
-                    var recreatedChanges = input.ThemeChanges;
+                    ThemeManager.HighContrastProvider = () => false;
                     ThemeManager.SetThemeMode(ThemeMode.Light);
-                    Assert.True(input.ThemeChanges > recreatedChanges);
-                    var lightChanges = input.ThemeChanges;
-                    ThemeManager.Apply(input);
-                    Assert.Equal(lightChanges, input.ThemeChanges);
+                    using (var input = new ThemeTextBox())
+                    {
+                        var handle = input.Handle;
+                        ThemeManager.Register(input);
+                        Assert.Equal(0, input.ThemeChanges);
+                        ThemeManager.SetThemeMode(ThemeMode.Dark);
+                        Assert.True(input.ThemeChanges > 0);
+                        var darkChanges = input.ThemeChanges;
+                        ThemeManager.Apply(input);
+                        Assert.Equal(darkChanges, input.ThemeChanges);
+                        input.RecreateWindow();
+                        Assert.True(input.ThemeChanges > darkChanges);
+                        var recreatedChanges = input.ThemeChanges;
+                        ThemeManager.SetThemeMode(ThemeMode.Light);
+                        Assert.True(input.ThemeChanges > recreatedChanges);
+                        var lightChanges = input.ThemeChanges;
+                        ThemeManager.Apply(input);
+                        Assert.Equal(lightChanges, input.ThemeChanges);
+                    }
+                }
+                finally
+                {
+                    ThemeManager.HighContrastProvider = originalContrast;
+                    ThemeManager.SetThemeMode(originalMode);
                 }
             });
         }

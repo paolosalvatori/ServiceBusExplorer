@@ -237,6 +237,48 @@ namespace ServiceBusExplorer.Tests.Forms
             });
         }
 
+        [Theory]
+        [InlineData(1200, 700, 1196, 674)]
+        [InlineData(400, 200, 816, 345)]
+        public void ReplaceHostedContent_SizesExplicitViewsBeforeAttachment(
+            int hostWidth, int hostHeight, int viewWidth, int viewHeight)
+        {
+            RunOnSta(() =>
+            {
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                using var form = new ThemedForm { ClientSize = new Size(1300, 800) };
+                using var host = new HeaderPanel { Size = new Size(hostWidth, hostHeight) };
+                form.Controls.Add(host);
+                form.Show();
+                var main = (MainForm)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(MainForm));
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                typeof(MainForm).GetField("panelMain", flags).SetValue(main, host);
+                var sizeControl = typeof(MainForm).GetMethod("SetControlSize", flags);
+                // The resize path still does nothing when neither a view nor hosted content exists.
+                sizeControl.Invoke(main, new object[] { null });
+                var attached = false;
+                var expected = new Size(viewWidth, viewHeight);
+                host.ControlAdded += (_, e) =>
+                {
+                    attached = true;
+                    e.Control.Size.Should().Be(expected, "the first displayed frame must have its final size");
+                };
+                var content = ThemeManager.ReplaceHostedContent(host,
+                    () => new UserControl { Size = new Size(100, 100) }, view =>
+                    {
+                        host.Controls.Count.Should().Be(0);
+                        sizeControl.Invoke(main, new object[] { view });
+                        view.Size.Should().Be(expected);
+                    });
+                attached.Should().BeTrue();
+                content.Size.Should().Be(expected);
+                // Retain the existing resize path for the already attached view.
+                sizeControl.Invoke(main, new object[] { null });
+                content.Size.Should().Be(expected);
+                form.Close();
+            });
+        }
+
         [Fact]
         public void ReplaceHostedContent_PublishesThemedContentAfterConfiguration()
         {
