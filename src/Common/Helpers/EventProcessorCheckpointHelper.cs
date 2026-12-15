@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team
 //
@@ -331,20 +331,23 @@ namespace ServiceBusExplorer.Helpers
 
             lock (mapDictionary)
             {
-                // A populated group is not enough: different partitions can use different keys.
-                if (HasPartition(host, eventHub, consumerGroup, partitionId) ||
-                    string.IsNullOrWhiteSpace(legacyName) ||
+                if (string.IsNullOrWhiteSpace(legacyName) ||
                     !host.StartsWith(legacyName + ".", StringComparison.OrdinalIgnoreCase))
                     return host;
 
-                return HasPartition(legacyName, eventHub, consumerGroup, partitionId) ? legacyName : host;
+                var exact = FindStoredLease(host, eventHub, consumerGroup, partitionId);
+                var legacy = FindStoredLease(legacyName, eventHub, consumerGroup, partitionId);
+                // Compare sequence numbers only within one partition. A legacy result is
+                // a candidate, not an instruction to resume without user confirmation.
+                return legacy != null && (exact == null || legacy.SequenceNumber > exact.SequenceNumber)
+                    ? legacyName : host;
             }
         }
 
-        private static bool HasPartition(string ns, string eventHub, string consumerGroup, string partitionId)
+        private static Lease FindStoredLease(string ns, string eventHub, string consumerGroup, string partitionId)
         {
             var leases = GetLease(ns, eventHub, consumerGroup);
-            return leases != null && leases.TryGetValue(partitionId, out var lease) && lease != null;
+            return leases != null && leases.TryGetValue(partitionId, out var lease) ? lease : null;
         }
 
         public static Task CheckpointAsync(string ns, string eventHub, string consumerGroup, Lease lease, string offset)

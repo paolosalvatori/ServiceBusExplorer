@@ -170,6 +170,24 @@ namespace ServiceBusExplorer.Tests.Helpers
             Assert.Equal("990", EventProcessorCheckpointHelper.GetLease(other, "hub", group, "0").Offset);
         }
 
+        [Theory]
+        [InlineData(100, 5000, "synthetic")]
+        [InlineData(5000, 100, "synthetic.servicebus.windows.net")]
+        [InlineData(5000, 5000, "synthetic.servicebus.windows.net")]
+        public void FrameworkResumeConsidersNewerShortNameCheckpointForConfirmation(long hostSequence, long legacySequence, string expected)
+        {
+            const string host = "synthetic.servicebus.windows.net";
+            File.WriteAllText(FilePath, JsonConvert.SerializeObject(new[]
+            {
+                Item(host, ("0", hostSequence, "100")),
+                Item("synthetic", ("0", legacySequence, "5000"))
+            }));
+            EventProcessorCheckpointHelper.ReadCheckpoints();
+
+            Assert.Equal(expected, EventProcessorCheckpointHelper.SelectCheckpointNamespace(host, "synthetic", "hub", "$Default", "0"));
+            Assert.Equal(host, EventProcessorCheckpointHelper.SelectCheckpointNamespace(host, null, "hub", "$Default", "0"));
+        }
+
         private static EventProcessorCheckpointInfo Item(string identity, params (string partition, long sequence, string offset)[] leases) =>
             new EventProcessorCheckpointInfo
             {
