@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team
 //
@@ -829,6 +829,9 @@ namespace ServiceBusExplorer.Controls
             sorting = false;
         }
 
+        private readonly Dictionary<string, DialogResult> legacyCheckpointChoices =
+            new Dictionary<string, DialogResult>(StringComparer.Ordinal);
+
         // ReSharper disable once FunctionComplexityOverflow
         private async void btnStart_Click(object sender, EventArgs e)
         {
@@ -840,6 +843,38 @@ namespace ServiceBusExplorer.Controls
             }
             if (string.Compare(btnStart.Text, Start, StringComparison.OrdinalIgnoreCase) == 0)
             {
+                var host = eventHubMetadataClient.FullyQualifiedNamespace.ToLowerInvariant();
+                // The legacy listener used the short name only for tree connections.
+                var startDateTimeEnabled = pickerStartingDateTimeUtc.Checked;
+                var legacyName = !startDateTimeEnabled && string.IsNullOrWhiteSpace(iotHubConnectionString)
+                    ? serviceBusHelper.Namespace : null;
+                var eventHub = eventHubPath;
+                var checkpointNamespaces = partitionRuntumeInformationList.ToDictionary(partition => partition.Id,
+                    partition => EventProcessorCheckpointHelper.SelectCheckpointNamespace(
+                        host, legacyName, eventHub, consumerGroupName, partition.Id));
+                var legacyPartitions = checkpointNamespaces.Where(pair => pair.Value != host).Select(pair => pair.Key).ToArray();
+                if (legacyPartitions.Length != 0)
+                {
+                    var choiceKey = string.Join("|", host, eventHub, consumerGroupName, legacyName,
+                        string.Join(",", legacyPartitions.OrderBy(id => id, StringComparer.Ordinal)));
+                    if (!legacyCheckpointChoices.TryGetValue(choiceKey, out var choice))
+                    {
+                        choice = MessageBox.Show(this,
+                            $"Use checkpoints stored as '{legacyName}' for {host}/{eventHub} " +
+                            $"(group {consumerGroupName}, partitions {string.Join(", ", legacyPartitions)})? " +
+                            "The short name does not identify the cloud. Choose Yes only if these checkpoints belong to this namespace. " +
+                            "No ignores them and uses the exact host checkpoint, or starts at the earliest event if none exists.",
+                            "Confirm legacy checkpoints", MessageBoxButtons.YesNoCancel,
+                            MessageBoxIcon.Question, MessageBoxDefaultButton.Button3);
+                        if (choice != DialogResult.Yes && choice != DialogResult.No) return;
+                        // Remember only for this listener and this set of partitions.
+                        legacyCheckpointChoices[choiceKey] = choice;
+                    }
+
+                    if (choice == DialogResult.No)
+                        foreach (var partition in legacyPartitions) checkpointNamespaces[partition] = host;
+                }
+
                 if (startLog != null && checkBoxLogging.Checked)
                 {
                     startLog();
@@ -867,19 +902,18 @@ namespace ServiceBusExplorer.Controls
                     Interval = 1000 * txtRefreshInformation.IntegerValue
                 };
                 timer.Elapsed += timer_Elapsed;
-                var ns = string.IsNullOrWhiteSpace(iotHubConnectionString)
-                    ? serviceBusHelper.Namespace : eventHubMetadataClient.FullyQualifiedNamespace;
-                var eventHub = eventHubPath;
                 var maxBatchSize = txtMaxBatchSize.IntegerValue > 0 ? txtMaxBatchSize.IntegerValue : 1;
                 var receiveTimeout = TimeSpan.FromSeconds(txtReceiveTimeout.IntegerValue);
                 try
                 {
-                    var startDateTimeEnabled = pickerStartingDateTimeUtc.Checked;
+
                     var startDateTimeValue = DateTime.SpecifyKind(pickerStartingDateTimeUtc.Value, DateTimeKind.Utc);
                     var cancellationToken = cancellationTokenSource.Token;
                     // Saved offsets identify the last successfully processed event, never an explicit start position.
                     foreach (var partitionRuntimeInformation in partitionRuntumeInformationList)
                     {
+                        // Resume and save against the same identity for the life of this reader.
+                        var ns = checkpointNamespaces[partitionRuntimeInformation.Id];
                         ModernEventPosition startingPosition;
                         if (startDateTimeEnabled)
                         {
