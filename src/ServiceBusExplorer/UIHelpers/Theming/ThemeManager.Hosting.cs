@@ -55,9 +55,12 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
                 content.SuspendDrawing();
                 contentDrawingSuspended = true;
+                // Let configured sizes update child anchors before theme changes
+                // (such as TabControl.Padding) capture their new layout baseline.
+                // Drawing remains suppressed until the configured view is attached.
+                configureContent?.Invoke(content);
                 content.SuspendLayout();
                 contentLayoutSuspended = true;
-                configureContent?.Invoke(content);
                 Apply(content);
                 host.Controls.Add(content);
                 // Attaching a UserControl invokes Load handlers, which can reset colors.

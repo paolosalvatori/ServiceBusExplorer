@@ -33,7 +33,17 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
         internal static void ApplyInputTheme(Control control, bool newHandle = false)
         {
-            if (!control.IsHandleCreated || !(control is TextBoxBase || control is UpDownBase || control is ComboBox))
+            if (!control.IsHandleCreated)
+                return;
+            var input = control is TextBoxBase || control is UpDownBase || control is ComboBox;
+            var nativeScrollBars = control is ScrollBar || control is ListBox || control is TreeView || control is ListView ||
+                control is FastColoredTextBoxNS.FastColoredTextBox ||
+                (control is ScrollableControl container && container.AutoScroll) ||
+                (control is TextBox textBox && textBox.Multiline && textBox.ScrollBars != ScrollBars.None) ||
+                (control is RichTextBox richTextBox && richTextBox.Multiline && richTextBox.ScrollBars != RichTextBoxScrollBars.None);
+            // Also restore a previously themed container when AutoScroll is disabled.
+            if (!input && !nativeScrollBars &&
+                (!inputThemes.TryGetValue(control, out var previous) || !previous.DarkScrollBars))
                 return;
             var state = inputThemes.GetValue(control, _ => new InputThemeState());
             if (newHandle || state.Handle != control.Handle)
@@ -42,13 +52,12 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 state.Dark = false;
                 state.DarkScrollBars = false;
             }
-            var dark = ThemeManager.IsDark;
-            var darkScrollBars = dark &&
-                ((control is TextBox textBox && textBox.Multiline && textBox.ScrollBars != ScrollBars.None) ||
-                 (control is RichTextBox richTextBox && richTextBox.Multiline && richTextBox.ScrollBars != RichTextBoxScrollBars.None));
+            var dark = ThemeManager.IsDark && (input || nativeScrollBars);
+            var darkScrollBars = dark && nativeScrollBars;
             if (state.Dark == dark && state.DarkScrollBars == darkScrollBars) return;
-            // Preserve native dark scrollbars on multiline editors. Other inputs
-            // disable the native hot border; null restores the OS theme in Light/HC.
+            // Preserve native dark scrollbars on editors, AutoScroll containers and
+            // standalone scrollbars such as PropertyGrid's internal VScrollBar.
+            // Other inputs disable the native hot border; null restores the OS theme.
             var applicationName = darkScrollBars ? "DarkMode_Explorer" : dark ? string.Empty : null;
             var classList = dark && !darkScrollBars ? string.Empty : null;
             var result = SetWindowTheme(control.Handle, applicationName, classList);

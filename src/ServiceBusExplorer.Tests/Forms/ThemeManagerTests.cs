@@ -279,6 +279,49 @@ namespace ServiceBusExplorer.Tests.Forms
             });
         }
 
+        [Theory]
+        [InlineData(ThemeMode.Light)]
+        [InlineData(ThemeMode.Dark)]
+        public void ReplaceHostedContent_PreservesAnchoredTabsDuringInitialSizingAndRepeatedResizes(ThemeMode mode)
+        {
+            RunOnSta(() =>
+            {
+                var originalContrast = ThemeManager.HighContrastProvider;
+                try
+                {
+                    ThemeManager.HighContrastProvider = () => false;
+                    ThemeManager.SetThemeMode(mode);
+                    using var form = new ThemedForm { ClientSize = new Size(1450, 850) };
+                    using var host = new HeaderPanel { Size = new Size(850, 550), AutoScroll = true };
+                    form.Controls.Add(host);
+                    form.Show();
+                    TabControl tabs = null;
+                    var content = ThemeManager.ReplaceHostedContent(host, () =>
+                    {
+                        var view = new UserControl { Size = new Size(1008, 544) };
+                        tabs = new TabControl
+                        {
+                            Bounds = new Rectangle(16, 16, 976, 480),
+                            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+                        };
+                        tabs.TabPages.Add("Description");
+                        tabs.TabPages.Add("Authorization Rules");
+                        view.Controls.Add(tabs);
+                        return view;
+                    }, view => view.Size = new Size(846, 524));
+                    tabs.Bounds.Should().Be(new Rectangle(16, 16, 814, 460), "initial sizing must preserve the designer's anchor margins");
+                    foreach (var size in new[] { new Size(1400, 800), new Size(816, 345), new Size(1200, 700) })
+                    {
+                        content.Size = size;
+                        tabs.Bounds.Should().Be(new Rectangle(16, 16, size.Width - 32, size.Height - 64),
+                            "the tab view must grow and shrink with its parent");
+                    }
+                    form.Close();
+                }
+                finally { ThemeManager.HighContrastProvider = originalContrast; }
+            });
+        }
+
         [Fact]
         public void ReplaceHostedContent_PublishesThemedContentAfterConfiguration()
         {
