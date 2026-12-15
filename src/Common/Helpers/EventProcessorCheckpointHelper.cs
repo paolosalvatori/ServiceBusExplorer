@@ -319,6 +319,34 @@ namespace ServiceBusExplorer.Helpers
             }
         }
 
+        /// <summary>
+        /// Chooses the saved checkpoint identity for a partition. A returned legacy name
+        /// must be confirmed by the caller before resuming or saving under that name.
+        /// </summary>
+        public static string SelectCheckpointNamespace(string host, string legacyName, string eventHub,
+                                                       string consumerGroup, string partitionId)
+        {
+            if (string.IsNullOrWhiteSpace(host))
+                throw new ArgumentException("An Event Hubs checkpoint host is required.", nameof(host));
+
+            lock (mapDictionary)
+            {
+                // A populated group is not enough: different partitions can use different keys.
+                if (HasPartition(host, eventHub, consumerGroup, partitionId) ||
+                    string.IsNullOrWhiteSpace(legacyName) ||
+                    !host.StartsWith(legacyName + ".", StringComparison.OrdinalIgnoreCase))
+                    return host;
+
+                return HasPartition(legacyName, eventHub, consumerGroup, partitionId) ? legacyName : host;
+            }
+        }
+
+        private static bool HasPartition(string ns, string eventHub, string consumerGroup, string partitionId)
+        {
+            var leases = GetLease(ns, eventHub, consumerGroup);
+            return leases != null && leases.TryGetValue(partitionId, out var lease) && lease != null;
+        }
+
         public static Task CheckpointAsync(string ns, string eventHub, string consumerGroup, Lease lease, string offset)
         {
             lock (mapDictionary)

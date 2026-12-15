@@ -840,6 +840,25 @@ namespace ServiceBusExplorer.Controls
             }
             if (string.Compare(btnStart.Text, Start, StringComparison.OrdinalIgnoreCase) == 0)
             {
+                var host = eventHubMetadataClient.FullyQualifiedNamespace.ToLowerInvariant();
+                // The legacy listener used the short name only for tree connections.
+                var legacyName = string.IsNullOrWhiteSpace(iotHubConnectionString) ? serviceBusHelper.Namespace : null;
+                var eventHub = eventHubPath;
+                var checkpointNamespaces = partitionRuntumeInformationList.ToDictionary(partition => partition.Id,
+                    partition => EventProcessorCheckpointHelper.SelectCheckpointNamespace(
+                        host, legacyName, eventHub, consumerGroupName, partition.Id));
+                var legacyPartitions = checkpointNamespaces.Where(pair => pair.Value != host).Select(pair => pair.Key).ToArray();
+                if (legacyPartitions.Length != 0 &&
+                    MessageBox.Show(this,
+                        $"Use checkpoints stored as '{legacyName}' for {host}/{eventHub} " +
+                        $"(group {consumerGroupName}, partitions {string.Join(", ", legacyPartitions)})? " +
+                        "The short name does not identify the cloud. Confirm only if the checkpoints belong to this namespace.",
+                        "Confirm legacy checkpoints", MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                {
+                    return;
+                }
+
                 if (startLog != null && checkBoxLogging.Checked)
                 {
                     startLog();
@@ -867,9 +886,6 @@ namespace ServiceBusExplorer.Controls
                     Interval = 1000 * txtRefreshInformation.IntegerValue
                 };
                 timer.Elapsed += timer_Elapsed;
-                var ns = string.IsNullOrWhiteSpace(iotHubConnectionString)
-                    ? serviceBusHelper.Namespace : eventHubMetadataClient.FullyQualifiedNamespace;
-                var eventHub = eventHubPath;
                 var maxBatchSize = txtMaxBatchSize.IntegerValue > 0 ? txtMaxBatchSize.IntegerValue : 1;
                 var receiveTimeout = TimeSpan.FromSeconds(txtReceiveTimeout.IntegerValue);
                 try
@@ -880,6 +896,8 @@ namespace ServiceBusExplorer.Controls
                     // Saved offsets identify the last successfully processed event, never an explicit start position.
                     foreach (var partitionRuntimeInformation in partitionRuntumeInformationList)
                     {
+                        // Resume and save against the same identity for the life of this reader.
+                        var ns = checkpointNamespaces[partitionRuntimeInformation.Id];
                         ModernEventPosition startingPosition;
                         if (startDateTimeEnabled)
                         {

@@ -131,6 +131,45 @@ namespace ServiceBusExplorer.Tests.Helpers
             Assert.Single(JsonConvert.DeserializeObject<List<EventProcessorCheckpointInfo>>(File.ReadAllText(FilePath)));
         }
 
+        [Fact]
+        public async System.Threading.Tasks.Task FrameworkResumeUsesPilotCheckpointAndKeepsLegacyAndOtherCloudUnchanged()
+        {
+            const string host = "synthetic.servicebus.windows.net";
+            const string other = "synthetic.servicebus.usgovcloudapi.net";
+            const string group = "$Default";
+            File.WriteAllText(FilePath, JsonConvert.SerializeObject(new[]
+            {
+                Item("synthetic", ("0", 10, "100"), ("1", 11, "110")),
+                Item(host, ("0", 12, "120")),
+                Item(other, ("0", 99, "990"), ("2", 90, "900"))
+            }));
+            EventProcessorCheckpointHelper.ReadCheckpoints();
+
+            var key = EventProcessorCheckpointHelper.SelectCheckpointNamespace(host, "synthetic", "hub", group, "0");
+            Assert.Equal(host, key);
+            var lease = EventProcessorCheckpointHelper.GetLease(key, "hub", group, "0");
+            Assert.Equal(Azure.Messaging.EventHubs.Consumer.EventPosition.FromOffset("120", false),
+                EventHubCheckpointIdentity.ResumeAfter(lease));
+            Assert.Equal("synthetic",
+                EventProcessorCheckpointHelper.SelectCheckpointNamespace(host, "synthetic", "hub", group, "1"));
+            Assert.Equal(host,
+                EventProcessorCheckpointHelper.SelectCheckpointNamespace(host, null, "hub", group, "1"));
+            Assert.Equal(host,
+                EventProcessorCheckpointHelper.SelectCheckpointNamespace(host, "synthetic", "hub", group, "2"));
+            Assert.Equal(host,
+                EventProcessorCheckpointHelper.SelectCheckpointNamespace(host, "synthetic", "hub", "other-group", "1"));
+
+            await EventProcessorCheckpointHelper.CheckpointAsync(key, "hub", group,
+                new Lease { PartitionId = "0", SequenceNumber = 13 }, "130");
+            EventProcessorCheckpointHelper.WriteCheckpoints();
+            EventProcessorCheckpointHelper.ReadCheckpoints();
+
+            Assert.Equal("130", EventProcessorCheckpointHelper.GetLease(host, "hub", group, "0").Offset);
+            Assert.Equal("100", EventProcessorCheckpointHelper.GetLease("synthetic", "hub", group, "0").Offset);
+            Assert.Equal("110", EventProcessorCheckpointHelper.GetLease("synthetic", "hub", group, "1").Offset);
+            Assert.Equal("990", EventProcessorCheckpointHelper.GetLease(other, "hub", group, "0").Offset);
+        }
+
         private static EventProcessorCheckpointInfo Item(string identity, params (string partition, long sequence, string offset)[] leases) =>
             new EventProcessorCheckpointInfo
             {
