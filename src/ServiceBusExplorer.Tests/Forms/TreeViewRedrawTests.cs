@@ -471,6 +471,78 @@ namespace ServiceBusExplorer.Tests.Forms
             }
         }
 
+        [Fact]
+        public void NumericUpDownPaintsWithVisualStylesAcrossDarkAndLightTransitions()
+        {
+            // Earlier tests can cache unavailable visual styles in WinForms. Start
+            // a fresh domain so this regression always exercises the themed paint path.
+            var assembly = new Uri(typeof(TreeViewRedrawTests).Assembly.CodeBase).LocalPath;
+            var domain = AppDomain.CreateDomain("NumericUpDown visual-style painting", null,
+                new AppDomainSetup
+                {
+                    ApplicationBase = System.IO.Path.GetDirectoryName(assembly),
+                    ConfigurationFile = assembly + ".config"
+                });
+            try
+            {
+                var runner = (NumericPaintRunner)domain.CreateInstanceFromAndUnwrap(assembly, typeof(NumericPaintRunner).FullName);
+                runner.VerifyPainting();
+            }
+            finally { AppDomain.Unload(domain); }
+        }
+
+        public sealed class NumericPaintRunner : MarshalByRefObject
+        {
+            public void VerifyPainting() => VerifyNumericUpDownPainting();
+        }
+
+        private static void VerifyNumericUpDownPainting()
+        {
+            RunOnSta(() =>
+            {
+                using var nativeControls = new CommonControlsActivationScope();
+                var originalContrast = ThemeManager.HighContrastProvider;
+                var originalMode = ThemeManager.Mode;
+                var originalStyles = Application.VisualStyleState;
+                try
+                {
+                    Application.VisualStyleState = System.Windows.Forms.VisualStyles.VisualStyleState.ClientAndNonClientAreasEnabled;
+                    ThemeManager.HighContrastProvider = () => false;
+                    Assert.True(Application.RenderWithVisualStyles, "The regression requires Windows visual-style painting.");
+                    ThemeManager.SetThemeMode(ThemeMode.Light);
+                    using var input = new PaintNumericUpDown();
+                    _ = input.Handle;
+                    ThemeManager.Register(input);
+                    foreach (var mode in new[] { ThemeMode.Dark, ThemeMode.Light, ThemeMode.Dark })
+                    {
+                        ThemeManager.SetThemeMode(mode);
+                        // Invoke OnPaint directly: the WinForms message loop can swallow
+                        // this exception and replace the control with a red error border.
+                        Assert.Null(Record.Exception(input.PaintFrame));
+                        using var bitmap = new System.Drawing.Bitmap(input.Width, input.Height);
+                        input.DrawToBitmap(bitmap, new System.Drawing.Rectangle(System.Drawing.Point.Empty, input.Size));
+                    }
+                }
+                finally
+                {
+                    ThemeManager.HighContrastProvider = originalContrast;
+                    ThemeManager.SetThemeMode(originalMode);
+                    Application.VisualStyleState = originalStyles;
+                }
+            });
+        }
+
+        private sealed class PaintNumericUpDown : NumericUpDown
+        {
+            public void PaintFrame()
+            {
+                using var bitmap = new System.Drawing.Bitmap(Width, Height);
+                using var graphics = System.Drawing.Graphics.FromImage(bitmap);
+                using var paint = new PaintEventArgs(graphics, ClientRectangle);
+                base.OnPaint(paint);
+            }
+        }
+
         private static void RunOnSta(Action action)
         {
             Exception failure = null;

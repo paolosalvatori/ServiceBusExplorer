@@ -35,7 +35,9 @@ namespace ServiceBusExplorer.UIHelpers.Theming
         {
             if (!control.IsHandleCreated)
                 return;
-            var input = control is TextBoxBase || control is UpDownBase || control is ComboBox;
+            // UpDownBase.OnPaint requires a native visual-style handle. Disabling
+            // its theme causes NumericUpDown to throw while painting its border.
+            var input = control is TextBoxBase || control is ComboBox;
             var nativeScrollBars = control is ScrollBar || control is ListBox || control is TreeView || control is ListView ||
                 control is FastColoredTextBoxNS.FastColoredTextBox ||
                 (control is ScrollableControl container && container.AutoScroll) ||
