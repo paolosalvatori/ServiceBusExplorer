@@ -1,3 +1,6 @@
+using Microsoft.Win32;
+using ServiceBusExplorer.Controls;
+using ServiceBusExplorer.Enums;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -9,9 +12,6 @@ using System.Runtime.CompilerServices;
 using System.Security;
 using System.Threading;
 using System.Windows.Forms;
-using Microsoft.Win32;
-using ServiceBusExplorer.Controls;
-using ServiceBusExplorer.Enums;
 
 namespace ServiceBusExplorer.UIHelpers.Theming
 {
@@ -191,6 +191,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             {
                 state.Snapshot.Applied = true;
                 ApplyControl(control);
+                ThemeNativeMethods.EnableBufferedPainting(control);
             }
             else
             {
@@ -203,6 +204,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 ApplyHeaderBrandLogo(logo);
             if (state.IsBrandText)
                 control.ForeColor = HeaderBrandColor;
+            ThemeNativeMethods.ApplyInputTheme(control);
             ThemeNativeMethods.RefreshInputBorder(control);
             if (control is Form form)
                 ThemeNativeMethods.ApplyCaption(form, IsDark);
@@ -232,12 +234,9 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
         private static void ControlAdded(object sender, ControlEventArgs e)
         {
-            var host = ((Control)sender).FindForm();
-            // Re-shown tab pages are already configured and can be painted before a queued update runs.
-            if (host is { IsHandleCreated: true } && !(e.Control is TabPage))
-                QueueApply(host, e.Control);
-            else
-                Apply(e.Control);
+            // ControlAdded runs on the owning UI thread. Do not leave a newly
+            // visible control in its designer colors until a later posted callback.
+            Apply(e.Control);
         }
 
         private static void ContextMenuChanged(object sender, EventArgs e)
@@ -250,6 +249,17 @@ namespace ServiceBusExplorer.UIHelpers.Theming
         private static void ControlHandleCreated(object sender, EventArgs e)
         {
             var control = (Control)sender;
+            ThemeNativeMethods.ApplyInputTheme(control, newHandle: true);
+            if (IsThemed && (control is TreeView || control is ListView))
+            {
+                // Native controls finish applying their styles after HandleCreated returns.
+                // Apply the buffer flag afterwards, before the queued first paint.
+                control.BeginInvoke(new Action(() =>
+                {
+                    if (!control.IsDisposed && control.IsHandleCreated && IsThemed)
+                        ThemeNativeMethods.EnableBufferedPainting(control);
+                }));
+            }
             if (control is Form form)
                 ThemeNativeMethods.ApplyCaption(form, IsDark);
         }

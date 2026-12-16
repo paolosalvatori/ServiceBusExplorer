@@ -13,11 +13,9 @@ namespace ServiceBusExplorer.Tests
 
         public FileVersionShould()
         {
-#if DEBUG
+            // Local Visual Studio builds use the default file version in both
+            // configurations. CI supplies FILE_VERSION for its versioned build.
             expectedVersion = Environment.GetEnvironmentVariable("FILE_VERSION") ?? "1.0.0.1";
-#else
-            expectedVersion = Environment.GetEnvironmentVariable("FILE_VERSION") ??  throw new InvalidOperationException("file version not set by environment");
-#endif
         }
 
 

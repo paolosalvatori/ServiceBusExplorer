@@ -35,10 +35,15 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             if (!host.IsHandleCreated && !controls.TryGetValue(host, out _))
                 throw new InvalidOperationException("Register handleless hosts on their UI thread before replacing content.");
 
-            host.SuspendDrawing();
             T content = null;
+            var hostDrawingSuspended = false;
+            var contentDrawingSuspended = false;
+            var contentLayoutSuspended = false;
+            host.SuspendLayout();
             try
             {
+                host.SuspendDrawing();
+                hostDrawingSuspended = true;
                 foreach (var child in host.Controls.Cast<Control>().ToArray())
                     child.Dispose();
                 host.Controls.Clear();
@@ -49,16 +54,53 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                     throw new InvalidOperationException("The hosted content factory returned null.");
 
                 content.SuspendDrawing();
-                host.Controls.Add(content);
+                contentDrawingSuspended = true;
+                // Let configured sizes update child anchors before theme changes
+                // (such as TabControl.Padding) capture their new layout baseline.
+                // Drawing remains suppressed until the configured view is attached.
                 configureContent?.Invoke(content);
+                content.SuspendLayout();
+                contentLayoutSuspended = true;
+                Apply(content);
+                host.Controls.Add(content);
+                // Attaching a UserControl invokes Load handlers, which can reset colors.
+                // Keep it suppressed until their final state is themed too.
                 Apply(content);
                 return content;
             }
+            catch
+            {
+                // Failed views must never be published in a partially initialized state.
+                content?.Dispose();
+                throw;
+            }
             finally
             {
-                host.ResumeDrawing();
-                if (content != null && !content.IsDisposed)
-                    content.ResumeDrawing();
+                try
+                {
+                    try
+                    {
+                        if (contentLayoutSuspended && !content.IsDisposed)
+                            content.ResumeLayout(true);
+                    }
+                    finally
+                    {
+                        if (contentDrawingSuspended && !content.IsDisposed)
+                            content.ResumeDrawing();
+                    }
+                }
+                finally
+                {
+                    try
+                    {
+                        host.ResumeLayout(true);
+                    }
+                    finally
+                    {
+                        if (hostDrawingSuspended)
+                            host.ResumeDrawing();
+                    }
+                }
             }
         }
     }

@@ -1,12 +1,17 @@
+using ServiceBusExplorer.UIHelpers.Theming;
 using System;
 using System.ComponentModel;
 using System.Windows.Forms;
-using ServiceBusExplorer.UIHelpers.Theming;
 
 namespace ServiceBusExplorer.Forms
 {
     public class ThemedForm : Form
     {
+        public ThemedForm()
+        {
+            DoubleBuffered = true;
+        }
+
         protected override void OnLoad(EventArgs e)
         {
             var runtime = !DesignMode && LicenseManager.UsageMode != LicenseUsageMode.Designtime;
