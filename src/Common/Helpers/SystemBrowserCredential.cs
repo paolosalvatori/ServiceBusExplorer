@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Azure.Core;
@@ -23,16 +24,15 @@ namespace ServiceBusExplorer.Helpers
         IAccount account;
 
         internal SystemBrowserCredential(InteractiveBrowserCredentialOptions options,
-            IMsalHttpClientFactory http = null,
             Func<AcquireTokenInteractiveParameterBuilder, CancellationToken, Task<AuthenticationResult>> signIn = null)
             : base(options)
         {
             tenantId = options.TenantId;
-            var builder = PublicClientApplicationBuilder.Create(options.ClientId)
+            client = PublicClientApplicationBuilder.Create(options.ClientId)
                 .WithAuthority(options.AuthorityHost.AbsoluteUri, tenantId)
-                .WithRedirectUri(options.RedirectUri?.AbsoluteUri ?? "http://localhost");
-            if (http != null) builder.WithHttpClientFactory(http);
-            client = builder.Build();
+                .WithRedirectUri(options.RedirectUri?.AbsoluteUri ?? "http://localhost")
+                .WithHttpClientFactory(new PipelineHttpClientFactory(options))
+                .Build();
             this.signIn = signIn ?? ((request, token) => request.ExecuteAsync(token));
         }
 
@@ -75,9 +75,12 @@ namespace ServiceBusExplorer.Helpers
             }
             catch (MsalException ex)
             {
-                // MSAL exception messages can contain account and tenant details.
+                // MSAL exception messages can contain account and tenant details. Keep only the
+                // AADSTS code, which identifies causes such as a Conditional Access policy.
                 token.ThrowIfCancellationRequested();
-                throw new AuthenticationFailedException($"Microsoft Entra sign-in failed (MSAL error: {ex.ErrorCode}).");
+                var entraCode = Regex.Match(ex.Message, @"AADSTS\d+").Value;
+                var detail = entraCode.Length == 0 ? ex.ErrorCode : $"{ex.ErrorCode}, {entraCode}";
+                throw new AuthenticationFailedException($"Microsoft Entra sign-in failed (MSAL error: {detail}).");
             }
             catch (OperationCanceledException) when (!token.IsCancellationRequested)
             {
@@ -119,7 +122,8 @@ namespace ServiceBusExplorer.Helpers
                 }
                 catch (MsalUiRequiredException ex)
                 {
-                    if (!string.IsNullOrEmpty(ex.Claims)) claims = RequestClaims(context.IsCaeEnabled, ex.Claims);
+                    // Entra can add requirements of its own. Keep those the service asked for.
+                    claims = RequestClaims(context.IsCaeEnabled, MergeClaims(context.Claims, ex.Claims));
                 }
             }
 
@@ -139,14 +143,57 @@ namespace ServiceBusExplorer.Helpers
         {
             if (!cae) return claims;
             if (string.IsNullOrEmpty(claims)) return "{\"access_token\":{\"xms_cc\":{\"values\":[\"CP1\"]}}}";
-            try
+            return EditClaims(claims, root =>
             {
-                var root = JsonNode.Parse(claims) as JsonObject ?? throw new JsonException();
                 var access = root["access_token"] ??= new JsonObject();
                 var capabilities = access["xms_cc"] ??= new JsonObject();
                 var values = (capabilities["values"] ??= new JsonArray()).AsArray();
                 if (!values.Any(value => string.Equals(value?.GetValue<string>(), "CP1", StringComparison.OrdinalIgnoreCase)))
                     values.Add("CP1");
+            });
+        }
+
+        static string MergeClaims(string service, string entra)
+        {
+            if (string.IsNullOrEmpty(service)) return entra;
+            if (string.IsNullOrEmpty(entra)) return service;
+            return EditClaims(service, root => Merge(root, ParseClaims(entra)));
+        }
+
+        // Combine nested objects and lists. Entra's value wins where a single value differs.
+        static void Merge(JsonObject target, JsonObject source)
+        {
+            foreach (var item in source)
+            {
+                if (target[item.Key] is JsonObject targetObject && item.Value is JsonObject sourceObject)
+                {
+                    Merge(targetObject, sourceObject);
+                }
+                else if (target[item.Key] is JsonArray targetArray && item.Value is JsonArray sourceArray)
+                {
+                    foreach (var value in sourceArray)
+                    {
+                        if (!targetArray.Any(existing => JsonNode.DeepEquals(existing, value)))
+                            targetArray.Add(value?.DeepClone());
+                    }
+                }
+                else if (item.Value != null || !target.ContainsKey(item.Key))
+                {
+                    // A null value only requests the claim, so it must not erase a constraint.
+                    target[item.Key] = item.Value?.DeepClone();
+                }
+            }
+        }
+
+        static JsonObject ParseClaims(string claims) =>
+            JsonNode.Parse(claims) as JsonObject ?? throw new JsonException();
+
+        static string EditClaims(string claims, Action<JsonObject> edit)
+        {
+            try
+            {
+                var root = ParseClaims(claims);
+                edit(root);
                 return root.ToJsonString();
             }
             catch (Exception ex) when (ex is JsonException || ex is InvalidOperationException || ex is ArgumentException)

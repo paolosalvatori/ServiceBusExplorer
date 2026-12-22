@@ -134,11 +134,62 @@ namespace ServiceBusExplorer.Tests.Helpers
             Assert.Equal("user@example.invalid", entra.BrowserRequests.Last()["login_hint"]);
         }
 
+        [Fact]
+        public async Task ConnectionFailureDuringRefreshIsRetried()
+        {
+            using var entra = new OfflineEntra();
+            var credential = entra.Connect(Tenant);
+            await credential.GetTokenAsync(Discovery, default);
+            entra.ConnectionFailures = 1;
+
+            var peek = await credential.GetTokenAsync(Messaging, default);
+
+            Assert.Equal("token-2", peek.Token);
+            Assert.Equal(0, entra.ConnectionFailures);
+            Assert.Single(entra.BrowserRequests);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task RequiredInteractionKeepsClaimsFromTheServiceAndEntra(bool cae)
+        {
+            using var entra = new OfflineEntra();
+            var credential = entra.Connect(Tenant);
+            await credential.GetTokenAsync(Discovery, default);
+            entra.RefreshError = new
+            {
+                error = "interaction_required", error_description = "AADSTS50076: Verify account",
+                claims = @"{""access_token"":{""capolids"":{""essential"":true,""values"":[""policy""]},""acrs"":{""values"":[""c1"",""c2""]}}}"
+            };
+            const string claims = @"{""access_token"":{""acrs"":{""essential"":true,""values"":[""c1""]}}}";
+
+            await credential.GetTokenAsync(new TokenRequestContext(new[] { Scope }, claims: claims, isCaeEnabled: cae), default);
+
+            var access = JObject.Parse(entra.BrowserRequests.Last()["claims"])["access_token"];
+            Assert.Equal(new[] { "c1", "c2" }, access["acrs"]["values"].Values<string>());
+            Assert.True((bool)access["acrs"]["essential"]);
+            Assert.Equal("policy", (string)access["capolids"]["values"][0]);
+            Assert.Equal(cae, access["xms_cc"] != null);
+        }
+
+        [Fact]
+        public async Task SignInFailureReportsTheEntraCodeWithoutAccountDetails()
+        {
+            using var entra = new OfflineEntra { BrowserError = "AADSTS53003: Access blocked for user@example.invalid" };
+
+            var error = await Assert.ThrowsAsync<AuthenticationFailedException>(
+                () => entra.Connect(Tenant).GetTokenAsync(Discovery, default).AsTask());
+
+            Assert.Equal("Microsoft Entra sign-in failed (MSAL error: access_denied, AADSTS53003).", error.Message);
+            Assert.Null(error.InnerException);
+        }
+
         static void AssertCae(NameValueCollection request) =>
             Assert.Equal("CP1", (string)JObject.Parse(request["claims"])["access_token"]["xms_cc"]["values"][0]);
 
         // Exercise MSAL's actual in-memory cache. Only HTTP and the browser redirect are simulated.
-        sealed class OfflineEntra : HttpMessageHandler, IMsalHttpClientFactory, ICustomWebUi
+        sealed class OfflineEntra : HttpMessageHandler, ICustomWebUi
         {
             readonly HttpClient client;
             readonly string user = Guid.NewGuid().ToString();
@@ -146,11 +197,15 @@ namespace ServiceBusExplorer.Tests.Helpers
             public readonly List<NameValueCollection> TokenRequests = new List<NameValueCollection>();
             public string DiscoveryToken;
             public bool RequireDifferentAccount;
+            public int ConnectionFailures;
+            public object RefreshError;
+            public string BrowserError;
 
             public OfflineEntra() => client = new HttpClient(this, disposeHandler: false);
 
             public SystemBrowserCredential Connect(string tenant) =>
-                new SystemBrowserCredential(new InteractiveBrowserCredentialOptions { TenantId = tenant }, this,
+                new SystemBrowserCredential(
+                    new InteractiveBrowserCredentialOptions { TenantId = tenant, Transport = new HttpClientTransport(client) },
                     (request, token) => request.WithCustomWebUi(this).ExecuteAsync(token));
 
             public HttpClient GetHttpClient() => client;
@@ -159,7 +214,8 @@ namespace ServiceBusExplorer.Tests.Helpers
             {
                 var request = Parse(authorizationUri.Query);
                 BrowserRequests.Add(request);
-                return Task.FromResult(new Uri(redirectUri, "?code=offline&state=" + Uri.EscapeDataString(request["state"])));
+                var result = BrowserError == null ? "code=offline" : "error=access_denied&error_description=" + Uri.EscapeDataString(BrowserError);
+                return Task.FromResult(new Uri(redirectUri, $"?{result}&state=" + Uri.EscapeDataString(request["state"])));
             }
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -175,8 +231,15 @@ namespace ServiceBusExplorer.Tests.Helpers
                 }
 
                 Assert.EndsWith("/oauth2/v2.0/token", request.RequestUri.AbsolutePath);
+                if (ConnectionFailures > 0)
+                {
+                    ConnectionFailures--;
+                    throw new HttpRequestException("Simulated connection reset");
+                }
                 var form = Parse(await request.Content.ReadAsStringAsync());
                 TokenRequests.Add(form);
+                if (RefreshError != null && form["grant_type"] == "refresh_token")
+                    return Json(HttpStatusCode.BadRequest, RefreshError);
                 if (RequireDifferentAccount && form["grant_type"] == "refresh_token")
                     return Json(HttpStatusCode.BadRequest, new { error = "interaction_required", error_description = "Verify account" });
 
