@@ -1,4 +1,4 @@
-﻿#region Copyright
+#region Copyright
 //=======================================================================================
 // Microsoft Azure Customer Advisory Team
 //
@@ -317,6 +317,37 @@ namespace ServiceBusExplorer.Helpers
                     mapDictionary[key].Leases.Remove(partitionId);
                 }
             }
+        }
+
+        /// <summary>
+        /// Chooses the saved checkpoint identity for a partition. A returned legacy name
+        /// must be confirmed by the caller before resuming or saving under that name.
+        /// </summary>
+        public static string SelectCheckpointNamespace(string host, string legacyName, string eventHub,
+                                                       string consumerGroup, string partitionId)
+        {
+            if (string.IsNullOrWhiteSpace(host))
+                throw new ArgumentException("An Event Hubs checkpoint host is required.", nameof(host));
+
+            lock (mapDictionary)
+            {
+                if (string.IsNullOrWhiteSpace(legacyName) ||
+                    !host.StartsWith(legacyName + ".", StringComparison.OrdinalIgnoreCase))
+                    return host;
+
+                var exact = FindStoredLease(host, eventHub, consumerGroup, partitionId);
+                var legacy = FindStoredLease(legacyName, eventHub, consumerGroup, partitionId);
+                // Compare sequence numbers only within one partition. A legacy result is
+                // a candidate, not an instruction to resume without user confirmation.
+                return legacy != null && (exact == null || legacy.SequenceNumber > exact.SequenceNumber)
+                    ? legacyName : host;
+            }
+        }
+
+        private static Lease FindStoredLease(string ns, string eventHub, string consumerGroup, string partitionId)
+        {
+            var leases = GetLease(ns, eventHub, consumerGroup);
+            return leases != null && leases.TryGetValue(partitionId, out var lease) ? lease : null;
         }
 
         public static Task CheckpointAsync(string ns, string eventHub, string consumerGroup, Lease lease, string offset)
