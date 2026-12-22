@@ -1,3 +1,11 @@
+using FastColoredTextBoxNS;
+using FluentAssertions;
+using Microsoft.ServiceBus.Messaging;
+using ServiceBusExplorer.Controls;
+using ServiceBusExplorer.Enums;
+using ServiceBusExplorer.Forms;
+using ServiceBusExplorer.Helpers;
+using ServiceBusExplorer.UIHelpers.Theming;
 using System;
 using System.ComponentModel;
 using System.Drawing;
@@ -9,16 +17,8 @@ using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows.Forms;
 using System.Windows.Forms.DataVisualization.Charting;
-using FastColoredTextBoxNS;
-using TextStyle = FastColoredTextBoxNS.TextStyle;
-using FluentAssertions;
-using Microsoft.ServiceBus.Messaging;
-using ServiceBusExplorer.Controls;
-using ServiceBusExplorer.Enums;
-using ServiceBusExplorer.Forms;
-using ServiceBusExplorer.Helpers;
-using ServiceBusExplorer.UIHelpers.Theming;
 using Xunit;
+using TextStyle = FastColoredTextBoxNS.TextStyle;
 
 namespace ServiceBusExplorer.Tests.Forms
 {
@@ -156,6 +156,9 @@ namespace ServiceBusExplorer.Tests.Forms
                     var text = new TextBox { BackColor = Color.White };
                     panel.Controls.Add(text);
                     form.Controls.Add(panel);
+                    text.BackColor.Should().Be(ThemeManager.Palette.Surface,
+                        "a new control must already be themed when ControlAdded returns");
+                    panel.BackColor.Should().Be(ThemeManager.Palette.Background);
                     Application.DoEvents();
                     text.BackColor.Should().Be(ThemeManager.Palette.Surface);
                     panel.BackColor.Should().Be(ThemeManager.Palette.Background);
@@ -221,6 +224,8 @@ namespace ServiceBusExplorer.Tests.Forms
                     () => new Panel { Size = new Size(240, 160), Visible = true },
                     control => control.Location = new Point(12, 18));
 
+                painted.Should().BeFalse("replacing content must not synchronously paint intermediate layout or theme state");
+                Application.DoEvents();
                 painted.Should().BeTrue();
                 host.BackColor.Should().Be(ThemeManager.Palette.Background);
                 content.BackColor.Should().Be(ThemeManager.Palette.Background);
@@ -230,6 +235,165 @@ namespace ServiceBusExplorer.Tests.Forms
 
                 form.Close();
             });
+        }
+
+        [Theory]
+        [InlineData(1200, 700, 1196, 674)]
+        [InlineData(400, 200, 816, 345)]
+        public void ReplaceHostedContent_SizesExplicitViewsBeforeAttachment(
+            int hostWidth, int hostHeight, int viewWidth, int viewHeight)
+        {
+            RunOnSta(() =>
+            {
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                using var form = new ThemedForm { ClientSize = new Size(1300, 800) };
+                using var host = new HeaderPanel { Size = new Size(hostWidth, hostHeight) };
+                form.Controls.Add(host);
+                form.Show();
+                var main = (MainForm)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(MainForm));
+                const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+                typeof(MainForm).GetField("panelMain", flags).SetValue(main, host);
+                var sizeControl = typeof(MainForm).GetMethod("SetControlSize", flags);
+                // The resize path still does nothing when neither a view nor hosted content exists.
+                sizeControl.Invoke(main, new object[] { null });
+                var attached = false;
+                var expected = new Size(viewWidth, viewHeight);
+                host.ControlAdded += (_, e) =>
+                {
+                    attached = true;
+                    e.Control.Size.Should().Be(expected, "the first displayed frame must have its final size");
+                };
+                var content = ThemeManager.ReplaceHostedContent(host,
+                    () => new UserControl { Size = new Size(100, 100) }, view =>
+                    {
+                        host.Controls.Count.Should().Be(0);
+                        sizeControl.Invoke(main, new object[] { view });
+                        view.Size.Should().Be(expected);
+                    });
+                attached.Should().BeTrue();
+                content.Size.Should().Be(expected);
+                // Retain the existing resize path for the already attached view.
+                sizeControl.Invoke(main, new object[] { null });
+                content.Size.Should().Be(expected);
+                form.Close();
+            });
+        }
+
+        [Theory]
+        [InlineData(ThemeMode.Light)]
+        [InlineData(ThemeMode.Dark)]
+        public void ReplaceHostedContent_PreservesAnchoredTabsDuringInitialSizingAndRepeatedResizes(ThemeMode mode)
+        {
+            RunOnSta(() =>
+            {
+                var originalContrast = ThemeManager.HighContrastProvider;
+                try
+                {
+                    ThemeManager.HighContrastProvider = () => false;
+                    ThemeManager.SetThemeMode(mode);
+                    using var form = new ThemedForm { ClientSize = new Size(1450, 850) };
+                    using var host = new HeaderPanel { Size = new Size(850, 550), AutoScroll = true };
+                    form.Controls.Add(host);
+                    form.Show();
+                    TabControl tabs = null;
+                    var content = ThemeManager.ReplaceHostedContent(host, () =>
+                    {
+                        var view = new UserControl { Size = new Size(1008, 544) };
+                        tabs = new TabControl
+                        {
+                            Bounds = new Rectangle(16, 16, 976, 480),
+                            Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right
+                        };
+                        tabs.TabPages.Add("Description");
+                        tabs.TabPages.Add("Authorization Rules");
+                        view.Controls.Add(tabs);
+                        return view;
+                    }, view => view.Size = new Size(846, 524));
+                    tabs.Bounds.Should().Be(new Rectangle(16, 16, 814, 460), "initial sizing must preserve the designer's anchor margins");
+                    foreach (var size in new[] { new Size(1400, 800), new Size(816, 345), new Size(1200, 700) })
+                    {
+                        content.Size = size;
+                        tabs.Bounds.Should().Be(new Rectangle(16, 16, size.Width - 32, size.Height - 64),
+                            "the tab view must grow and shrink with its parent");
+                    }
+                    form.Close();
+                }
+                finally { ThemeManager.HighContrastProvider = originalContrast; }
+            });
+        }
+
+        [Fact]
+        public void ReplaceHostedContent_PublishesThemedContentAfterConfiguration()
+        {
+            RunOnSta(() =>
+            {
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                using var form = new ThemedForm();
+                using var host = new Panel { Dock = DockStyle.Fill };
+                form.Controls.Add(host);
+                form.Show();
+                var added = false;
+                host.ControlAdded += (_, e) =>
+                {
+                    added = true;
+                    e.Control.BackColor.Should().Be(ThemeManager.Palette.Background);
+                    e.Control.Bounds.Should().Be(new Rectangle(12, 18, 240, 160));
+                    e.Control.Controls[0].BackColor.Should().Be(ThemeManager.Palette.Surface);
+                };
+                ThemeManager.ReplaceHostedContent(host,
+                    () =>
+                    {
+                        var view = new Panel { BackColor = Color.White };
+                        view.Controls.Add(new TextBox { BackColor = Color.White });
+                        return view;
+                    },
+                    view => view.Bounds = new Rectangle(12, 18, 240, 160));
+                added.Should().BeTrue();
+                form.Close();
+            });
+        }
+
+        [Fact]
+        public void ReplaceHostedContent_DoesNotExposeLightColorsFromLoadHandler()
+        {
+            RunOnSta(() =>
+            {
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                using var form = new ThemedForm { Size = new Size(400, 300) };
+                using var host = new Panel { Dock = DockStyle.Fill };
+                form.Controls.Add(host);
+                form.Show();
+                var view = ThemeManager.ReplaceHostedContent(host,
+                    () => new LightResetView(), control => control.Dock = DockStyle.Fill);
+                view.Loaded.Should().BeTrue();
+                Application.DoEvents();
+                view.LightPainted.Should().BeFalse("even a synchronous Refresh during Load must not expose designer colors");
+                view.Probe.BackColor.Should().Be(ThemeManager.Palette.Background);
+                form.Close();
+            });
+        }
+
+        private sealed class LightResetView : UserControl
+        {
+            public Panel Probe { get; } = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
+            public bool Loaded { get; private set; }
+            public bool LightPainted { get; private set; }
+            public LightResetView()
+            {
+                Controls.Add(Probe);
+                Probe.Paint += (_, e) =>
+                {
+                    if (e.ClipRectangle.Width > 0 && e.ClipRectangle.Height > 0 && Probe.BackColor == Color.White)
+                        LightPainted = true;
+                };
+            }
+            protected override void OnLoad(EventArgs e)
+            {
+                base.OnLoad(e);
+                Loaded = true;
+                Probe.BackColor = Color.White;
+                Probe.Refresh();
+            }
         }
 
         [Fact]
@@ -370,11 +534,79 @@ namespace ServiceBusExplorer.Tests.Forms
                 host.Visible.Should().BeTrue();
                 if (configureThrows)
                 {
-                    content.Visible.Should().BeTrue();
-                    content.Parent.Should().BeSameAs(host);
+                    content.IsDisposed.Should().BeTrue();
+                    content.Parent.Should().BeNull("a view that fails configuration must never be shown");
                 }
+                host.Controls.Count.Should().Be(0);
                 form.Close();
             });
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ReplaceHostedContent_WhenLayoutHandlerThrows_ResumesContentAndHost(bool hostThrows)
+        {
+            RunOnSta(() =>
+            {
+                using var form = new ThemedForm { ClientSize = new Size(400, 300) };
+                using var host = new LayoutCleanupPanel { Dock = DockStyle.Fill };
+                form.Controls.Add(host);
+                form.Show();
+                host.RedrawMessages.Clear();
+                var expected = new InvalidOperationException("Hosted view layout failed.");
+                var throwLayout = false;
+                var hostLayouts = 0;
+                var contentLayouts = 0;
+                LayoutCleanupPanel content = null;
+                host.Layout += (_, __) =>
+                {
+                    ++hostLayouts;
+                    if (throwLayout && hostThrows) throw expected;
+                };
+                Action replace = () => ThemeManager.ReplaceHostedContent(host,
+                    () =>
+                    {
+                        content = new LayoutCleanupPanel();
+                        content.Layout += (_, __) =>
+                        {
+                            ++contentLayouts;
+                            if (throwLayout && !hostThrows) throw expected;
+                        };
+                        return content;
+                    }, view =>
+                    {
+                        _ = view.Handle;
+                        view.Size = new Size(200, 100);
+                        view.Controls.Add(new Button { Dock = DockStyle.Fill });
+                        host.Padding = new Padding(3);
+                        throwLayout = true;
+                    });
+
+                replace.Should().Throw<InvalidOperationException>().Which.Should().BeSameAs(expected);
+                throwLayout = false;
+                host.RedrawMessages.Should().Equal(false, true);
+                content.RedrawMessages.Should().Equal(false, true);
+                host.Visible.Should().BeTrue();
+                content.Visible.Should().BeTrue();
+                var previousHostLayouts = hostLayouts;
+                var previousContentLayouts = contentLayouts;
+                host.PerformLayout();
+                content.PerformLayout();
+                hostLayouts.Should().BeGreaterThan(previousHostLayouts, "the host must no longer have layout suspended");
+                contentLayouts.Should().BeGreaterThan(previousContentLayouts, "the content must no longer have layout suspended");
+                form.Close();
+            });
+        }
+
+        private sealed class LayoutCleanupPanel : Panel
+        {
+            public System.Collections.Generic.List<bool> RedrawMessages { get; } = new System.Collections.Generic.List<bool>();
+            protected override void WndProc(ref Message message)
+            {
+                if (message.Msg == 0xB) RedrawMessages.Add(message.WParam != IntPtr.Zero);
+                base.WndProc(ref message);
+            }
         }
 
         [Fact]
