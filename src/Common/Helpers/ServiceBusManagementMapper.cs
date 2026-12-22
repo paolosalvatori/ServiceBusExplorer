@@ -277,11 +277,14 @@ namespace ServiceBusExplorer.Helpers
                 throw new ArgumentNullException(nameof(source));
             }
 
-            return new Admin.CreateRuleOptions(source.Name)
-            {
-                Filter = ToAdminFilter(source.Filter),
-                Action = ToAdminAction(source.Action)
-            };
+            var result = string.IsNullOrEmpty(source.Name)
+                ? new Admin.CreateRuleOptions()
+                : new Admin.CreateRuleOptions(source.Name);
+
+            result.Filter = ToAdminFilter(source.Filter);
+            result.Action = ToAdminAction(source.Action);
+
+            return result;
         }
 
         public static Legacy.RuleDescription From(Admin.RuleProperties source)
