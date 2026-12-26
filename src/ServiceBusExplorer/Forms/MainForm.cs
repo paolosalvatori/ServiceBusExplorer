@@ -396,7 +396,7 @@ namespace ServiceBusExplorer.Forms
             }
         }
 
-        private async Task ActivateNamespace(ServiceBusNamespace profile)
+        private async Task<bool> ActivateNamespace(ServiceBusNamespace profile)
         {
             // Entra's existing audience check completes during Connect. SAS only has explicit service metadata.
             var connection = new ServiceBusHelper(WriteToLog, serviceBusHelper);
@@ -409,8 +409,16 @@ namespace ServiceBusExplorer.Forms
                 control.Dispose();
             panelMain.Controls.Clear();
             SetEmptyMainPanelBackground(panelMain);
-            await ShowEntities(EntityType.All);
+            var confirmed = new HashSet<string>();
+            await ShowEntitiesWithDiscovery(EntityType.All, confirmed);
+            return connection == discoveryHelper && IsNamespaceServiceConfirmed(profile.Selection, confirmed);
         }
+
+        internal static bool IsNamespaceServiceConfirmed(NamespaceSelection selection, ISet<string> confirmed) =>
+            selection != null && selection.Entities.Count > 0 &&
+            (selection.Service == NamespaceService.Custom
+                ? selection.Entities.All(confirmed.Contains)
+                : selection.Entities.Any(confirmed.Contains));
 
         private async Task OpenNamespace(string key, ServiceBusNamespace profile)
         {
@@ -727,8 +735,27 @@ namespace ServiceBusExplorer.Forms
                     }
                     UpdateSavedConnectionsMenu();
 
+                    var savedProfile = connectForm.ProfileToRemember;
+                    var savedKey = connectForm.Key;
                     if (!connectForm.TryConnectToNamespace(out var serviceBusNamespace)) return;
-                    await ActivateNamespace(serviceBusNamespace);
+                    var confirmed = await ActivateNamespace(serviceBusNamespace);
+                    if (savedProfile == null || savedKey == null) return;
+                    if (!confirmed)
+                    {
+                        WriteToLog("Namespace service was not saved because discovery did not confirm it. You can still save the service manually.");
+                        return;
+                    }
+
+                    if (serviceBusHelper.ServiceBusNamespaces.TryGetValue(savedKey, out var current) &&
+                        ReferenceEquals(current, savedProfile))
+                    {
+                        var configuration = TwoFilesConfiguration.Create(configFileUse, WriteToLog);
+                        if (savedProfile.TryRememberSelection(configuration, savedKey, serviceBusNamespace.Selection,
+                            WriteToLog, EnvironmentConnectionString))
+                        {
+                            UpdateSavedConnectionsMenu();
+                        }
+                    }
                 }
             }
             catch (Exception ex)
@@ -4807,8 +4834,10 @@ namespace ServiceBusExplorer.Forms
             return null;
         }
 
+        private Task ShowEntities(EntityType entityType) => ShowEntitiesWithDiscovery(entityType, null);
+
         // ReSharper disable once FunctionComplexityOverflow
-        private async Task ShowEntities(EntityType entityType)
+        private async Task ShowEntitiesWithDiscovery(EntityType entityType, ISet<string> confirmed)
         {
             var connection = discoveryHelper;
             var updating = false;
@@ -4878,6 +4907,7 @@ namespace ServiceBusExplorer.Forms
                                 if (connection != discoveryHelper) return;
                                 Cursor.Current = Cursors.WaitCursor;
                                 eventHubListNode.Nodes.Clear();
+                                var sawEventHub = false;
                                 if (eventHubs != null)
                                 {
                                     foreach (var eventHub in eventHubs)
@@ -4887,9 +4917,12 @@ namespace ServiceBusExplorer.Forms
                                             continue;
                                         }
                                         CreateNode(eventHub.Path, eventHub, eventHubListNode, true);
+                                        sawEventHub = true;
                                         Cursor.Current = Cursors.WaitCursor;
                                     }
                                 }
+                                if (eventHubs != null && (sawEventHub || string.IsNullOrWhiteSpace(connection.EntityPath)))
+                                    confirmed?.Add(Constants.EventHubEntities);
                                 if (entityType == EntityType.EventHub)
                                 {
                                     serviceBusTreeView.SelectedNode = eventHubListNode;
@@ -4928,6 +4961,7 @@ namespace ServiceBusExplorer.Forms
                                             CreateNode(notificationHub.Path, notificationHub, notificationHubListNode, true);
                                         }
                                     }
+                                    if (notificationHubs != null) confirmed?.Add(Constants.NotificationHubEntities);
                                     if (entityType == EntityType.NotificationHub)
                                     {
                                         serviceBusTreeView.SelectedNode = notificationHubListNode;
@@ -4977,6 +5011,7 @@ namespace ServiceBusExplorer.Forms
                                         CreateNode(relayService.Path, relayService, relayServiceListNode, true);
                                     }
                                 }
+                                if (relayServices != null) confirmed?.Add(Constants.RelayEntities);
                                 if (entityType == EntityType.Relay)
                                 {
                                     serviceBusTreeView.SelectedNode = relayServiceListNode;
@@ -5007,11 +5042,12 @@ namespace ServiceBusExplorer.Forms
                         {
                             var queues = connection.GetQueues(FilterExpressionHelper.QueueFilterExpression,
                                 MainForm.SingletonMainForm.ServerTimeout);
-                            if (!queues.Any() && !string.IsNullOrEmpty(connection.EntityPath))
+                            var queueCount = queues.Count();
+                            if (queueCount == 0 && !string.IsNullOrEmpty(connection.EntityPath))
                             {
                                 WriteToLog($"EntityPath '{connection.EntityPath}' is not a queue.");
                             }
-                            queueListNode.Text = string.Format("{0} {1}", queues.Count(), string.IsNullOrWhiteSpace(FilterExpressionHelper.QueueFilterExpression)
+                            queueListNode.Text = string.Format("{0} {1}", queueCount, string.IsNullOrWhiteSpace(FilterExpressionHelper.QueueFilterExpression)
                                 ? Constants.QueueEntities
                                 : FilteredQueueEntities);
 
@@ -5027,6 +5063,8 @@ namespace ServiceBusExplorer.Forms
                                     CreateNode(queue.Path, queue, queueListNode, true);
                                 }
                             }
+                            if (queueCount > 0 || string.IsNullOrWhiteSpace(connection.EntityPath))
+                                confirmed?.Add(Constants.QueueEntities);
                             if (entityType == EntityType.Queue)
                             {
                                 serviceBusTreeView.SelectedNode = queueListNode;
@@ -5050,11 +5088,12 @@ namespace ServiceBusExplorer.Forms
                         {
                             var topics = connection.GetTopics(FilterExpressionHelper.TopicFilterExpression,
                                 MainForm.SingletonMainForm.ServerTimeout);
-                            if (!topics.Any() && !string.IsNullOrEmpty(connection.EntityPath))
+                            var topicCount = topics.Count();
+                            if (topicCount == 0 && !string.IsNullOrEmpty(connection.EntityPath))
                             {
                                 WriteToLog($"EntityPath '{connection.EntityPath}' is not a topic.");
                             }
-                            topicListNode.Text = string.Format("{0} {1}", topics.Count(), string.IsNullOrWhiteSpace(FilterExpressionHelper.TopicFilterExpression)
+                            topicListNode.Text = string.Format("{0} {1}", topicCount, string.IsNullOrWhiteSpace(FilterExpressionHelper.TopicFilterExpression)
                                 ? Constants.TopicEntities
                                 : FilteredTopicEntities);
                             topicListNode.Nodes.Clear();
@@ -5071,6 +5110,8 @@ namespace ServiceBusExplorer.Forms
                                 }
 
                             }
+                            if (topicCount > 0 || string.IsNullOrWhiteSpace(connection.EntityPath))
+                                confirmed?.Add(Constants.TopicEntities);
                             if (entityType == EntityType.Topic)
                             {
                                 serviceBusTreeView.SelectedNode = topicListNode;
@@ -5105,6 +5146,7 @@ namespace ServiceBusExplorer.Forms
             }
             catch (Exception ex)
             {
+                confirmed?.Clear();
                 if (connection == discoveryHelper) HandleException(ex);
                 return;
             }
