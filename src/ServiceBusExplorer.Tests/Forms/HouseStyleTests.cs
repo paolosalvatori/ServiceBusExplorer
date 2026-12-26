@@ -102,6 +102,64 @@ namespace ServiceBusExplorer.Tests.Forms
             form.BackColor.Should().Be(HouseStyle.Background);
         });
 
+        [Fact]
+        public void HostedViews_HaveTheHouseBackgroundBehindThem() => RunOnSta(() =>
+        {
+            var previousMode = ThemeManager.Mode;
+            var previousContrast = ThemeManager.HighContrastProvider;
+            try
+            {
+                ThemeManager.HighContrastProvider = () => false;
+                ThemeManager.SetThemeMode(ThemeMode.Light);
+                using var host = new Panel();
+                ThemeManager.SetHostedBackground(host);
+                host.BackColor.Should().Be(HouseStyle.Background);
+            }
+            finally
+            {
+                ThemeManager.SetThemeMode(previousMode);
+                ThemeManager.HighContrastProvider = previousContrast;
+            }
+        });
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void DarkList_HasNoColumnLinesBelowTheLastRow(bool enabled) => RunOnSta(() =>
+        {
+            var previousMode = ThemeManager.Mode;
+            var previousContrast = ThemeManager.HighContrastProvider;
+            try
+            {
+                ThemeManager.HighContrastProvider = () => false;
+                ThemeManager.SetThemeMode(ThemeMode.Dark);
+                using var form = new ThemedForm { ShowInTaskbar = false, ClientSize = new Size(300, 200) };
+                var list = new ListView
+                {
+                    View = View.Details, Enabled = enabled, OwnerDraw = true, Bounds = new Rectangle(10, 10, 250, 150)
+                };
+                list.Columns.Add("Name", 100);
+                list.Columns.Add("Value", 80);
+                list.Items.Add(new ListViewItem(new[] { "Status", "Active" }));
+                form.Controls.Add(list);
+                form.Show();
+                Application.DoEvents();
+
+                using var bitmap = new Bitmap(list.Width, list.Height);
+                list.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+                var colors = new HashSet<int>();
+                for (var x = 4; x < bitmap.Width - 4; x++)
+                    for (var y = list.Items[0].Bounds.Bottom + 6; y < bitmap.Height - 4; y++)
+                        colors.Add(bitmap.GetPixel(x, y).ToArgb());
+                colors.Should().Equal(ThemePalette.Dark.Surface.ToArgb());
+            }
+            finally
+            {
+                ThemeManager.SetThemeMode(previousMode);
+                ThemeManager.HighContrastProvider = previousContrast;
+            }
+        });
+
         [Theory]
         [InlineData(typeof(GroupBox))]
         [InlineData(typeof(CheckedListBox))]

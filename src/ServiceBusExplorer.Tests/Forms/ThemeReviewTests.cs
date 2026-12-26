@@ -35,11 +35,11 @@ namespace ServiceBusExplorer.Tests.Forms
                 ThemeManager.Register(host);
                 MainForm.SetEmptyMainPanelBackground(host);
                 host.BackColor.Should().Be(ThemeManager.IsThemed
-                    ? ThemeManager.Palette.Background : SystemColors.Window);
+                    ? ThemeManager.Palette.Background : HouseStyle.Background);
 
                 ThemeManager.ReplaceHostedContent(host, () => new UserControl(), null);
                 host.BackColor.Should().Be(ThemeManager.IsThemed
-                    ? ThemeManager.Palette.Background : SystemColors.Window);
+                    ? ThemeManager.Palette.Background : HouseStyle.Background);
 
                 for (var cycle = 0; cycle < 2; cycle++)
                 {
@@ -50,7 +50,7 @@ namespace ServiceBusExplorer.Tests.Forms
                     MainForm.SetEmptyMainPanelBackground(host);
                     ThemeManager.SetThemeMode(ThemeMode.Light);
                     host.BackColor.Should().Be(ThemeManager.IsThemed
-                        ? ThemeManager.Palette.Background : SystemColors.Window);
+                        ? ThemeManager.Palette.Background : HouseStyle.Background);
                     ThemeManager.ReplaceHostedContent(host, () => new UserControl(), null);
                 }
             });

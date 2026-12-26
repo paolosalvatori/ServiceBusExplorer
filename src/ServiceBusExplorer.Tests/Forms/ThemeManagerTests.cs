@@ -5,6 +5,7 @@ using ServiceBusExplorer.Controls;
 using ServiceBusExplorer.Enums;
 using ServiceBusExplorer.Forms;
 using ServiceBusExplorer.Helpers;
+using ServiceBusExplorer.UIHelpers;
 using ServiceBusExplorer.UIHelpers.Theming;
 using System;
 using System.ComponentModel;
@@ -188,7 +189,7 @@ namespace ServiceBusExplorer.Tests.Forms
                     MainForm.SetEmptyMainPanelBackground(panel);
                     panel.BackColor.Should().Be(ThemeManager.IsThemed
                         ? ThemeManager.Palette.Background
-                        : SystemColors.Window);
+                        : HouseStyle.Background);
                 }
                 finally
                 {
@@ -480,7 +481,7 @@ namespace ServiceBusExplorer.Tests.Forms
         }
 
         [Fact]
-        public void ReplaceHostedContent_InLightMode_PreservesSystemHostAndContentColors()
+        public void ReplaceHostedContent_InLightMode_UsesHouseBackgroundAndPreservesContentColors()
         {
             RunOnSta(() =>
             {
@@ -491,7 +492,7 @@ namespace ServiceBusExplorer.Tests.Forms
 
                 host.BackColor.Should().Be(ThemeManager.IsThemed
                     ? ThemeManager.Palette.Background
-                    : SystemColors.Window);
+                    : HouseStyle.Background);
                 content.BackColor.Should().Be(ThemeManager.IsThemed
                     ? ThemeManager.Palette.Background
                     : Color.LightBlue);

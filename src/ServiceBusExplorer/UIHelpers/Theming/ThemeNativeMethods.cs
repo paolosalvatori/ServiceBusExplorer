@@ -241,9 +241,9 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 base.WndProc(ref m);
                 if (m.Msg == 0x000F && header == null && control is ListView details)
                     header = HeaderWindow.Attach(details);
-                if (m.Msg == 0x000F && ThemeManager.IsThemed && !control.Enabled && control is ListView disabled)
+                if (m.Msg == 0x000F && control is ListView painted && NeedsEmptyArea(painted))
                     using (var graphics = Graphics.FromHwnd(Handle))
-                        PaintDisabledList(disabled, graphics, Point.Empty);
+                        PaintEmptyListArea(painted, graphics, Point.Empty);
                 if ((m.Msg == 0x000F || m.Msg == 0x0008) && control is TextBox box) // WM_PAINT, WM_KILLFOCUS
                     using (var graphics = Graphics.FromHwnd(Handle))
                         PaintHint(box, graphics, Point.Empty);
@@ -263,10 +263,10 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                         if (control is TextBox printed)
                             PaintHint(printed, graphics, new Point((printed.Width - printed.ClientSize.Width) / 2,
                                 (printed.Height - printed.ClientSize.Height) / 2));
-                        if (control is ListView disabledList && !disabledList.Enabled)
-                            PaintDisabledList(disabledList, graphics,
-                                new Point((disabledList.Width - disabledList.ClientSize.Width) / 2,
-                                    (disabledList.Height - disabledList.ClientSize.Height) / 2));
+                        if (control is ListView printedList && NeedsEmptyArea(printedList))
+                            PaintEmptyListArea(printedList, graphics,
+                                new Point((printedList.Width - printedList.ClientSize.Width) / 2,
+                                    (printedList.Height - printedList.ClientSize.Height) / 2));
                         PaintBorder(graphics);
                     }
                 }
@@ -303,11 +303,13 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 }
             }
 
-            // Windows fills a disabled list with the light system color. Rows and column headers are drawn by the theme.
-            private static void PaintDisabledList(ListView list, Graphics graphics, Point origin)
+            // Windows fills a disabled list with the light system color. Its dark style also draws column lines, but
+            // only below the last row. Rows and column headers are drawn by the theme.
+            private static bool NeedsEmptyArea(ListView list) => list.View == View.Details && list.OwnerDraw &&
+                (ThemeManager.IsDark || (ThemeManager.IsThemed && !list.Enabled));
+
+            private static void PaintEmptyListArea(ListView list, Graphics graphics, Point origin)
             {
-                if (list.View != View.Details || !list.OwnerDraw)
-                    return;
                 using (var surface = new Region(list.ClientRectangle))
                 using (var background = new SolidBrush(ThemeManager.Palette.Surface))
                 {
@@ -316,8 +318,13 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                         using (var headerGraphics = Graphics.FromHwnd(headerHandle))
                             surface.Exclude(new Rectangle(0, 0, list.ClientSize.Width,
                                 (int)Math.Ceiling(headerGraphics.VisibleClipBounds.Height)));
-                    foreach (ListViewItem item in list.Items)
-                        surface.Exclude(item.Bounds);
+                    for (var index = list.TopItem?.Index ?? list.Items.Count; index < list.Items.Count; index++)
+                    {
+                        var row = list.Items[index].Bounds;
+                        if (row.Top >= list.ClientSize.Height)
+                            break;
+                        surface.Exclude(row);
+                    }
                     surface.Translate(origin.X, origin.Y);
                     graphics.FillRegion(background, surface);
                 }
