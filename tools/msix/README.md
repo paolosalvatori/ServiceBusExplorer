@@ -1,6 +1,8 @@
 # Releasing the Windows installer
 
-Stable three-part version tags on commits reachable from `main` produce a draft GitHub release. The packaging step uses the same .NET Framework build as the ZIP. For example, tag `6.2.1` produces the signed `ServiceBusExplorer-6.2.1.msix` with Windows package version `6.2.1.0`. Each component must fit in an unsigned 16-bit integer. Publish releases in increasing version order for in-place upgrades.
+The installer is optional. The release workflow builds, signs and uploads it only for stable tags and only when the repository variable `MSIX_PUBLISHER` is set. Otherwise it skips the installer and still publishes the ZIP and Chocolatey packages. Set `MSIX_PUBLISHER` last, once the rest of the signing setup below is complete, because an incomplete setup fails the release. After the first release with an installer, keep signing enabled: installed copies look for the update feed in the latest stable release.
+
+Stable three-part version tags on commits reachable from `main` produce a draft GitHub release. The packaging step uses the same .NET Framework build as the ZIP. For example, tag `6.2.1` produces the signed `ServiceBusExplorer-6.2.1.msix` when signing is configured, with Windows package version `6.2.1.0`. Each component must fit in an unsigned 16-bit integer. Publish releases in increasing version order for in-place upgrades.
 
 ## Configure signing once
 

@@ -67,6 +67,8 @@ The default location of the executable is `%USERPROFILE%\scoop\apps\servicebusex
 
 ### Windows installer
 
+> **_Note:_** The Windows installer is only available for releases that list a `ServiceBusExplorer.appinstaller` asset. For other releases, use the ZIP, Chocolatey or WinGet.
+
 On Windows 10 version 1809 or later with .NET Framework 4.7.2 or later, open the `ServiceBusExplorer.appinstaller` asset from the [latest stable release](https://github.com/paolosalvatori/ServiceBusExplorer/releases/latest). Select **Install** in Windows App Installer. Future launches check the same feed for updates. For a manual install or upgrade, open the versioned `.msix` asset.
 
 The installed app saves connections in the user configuration and Event Hubs checkpoints in its per-user local application data. To move from the ZIP, back up settings and checkpoints first. The ZIP supports custom inspector and generator DLLs and WCF settings that you edit beside the executable. Use that distribution if you need to customize the application directory.

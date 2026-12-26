@@ -27,6 +27,8 @@ jobs:
 
     - name: Verify release version and get just the numbers and the dots
       id: get-number-version
+      env:
+        MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
       run: |
         [Version]$numberVersion = .\GetNumberVersion -Version $env:RELEASE_VERSION
         [bool]$prerelease = $true
@@ -35,7 +37,15 @@ jobs:
           $prerelease = $false
         }
         
+        # The MSIX installer needs a signing identity. Without one, publish the other packages only.
+        [bool]$buildMsix = -not $prerelease -and -not [string]::IsNullOrWhiteSpace($env:MSIX_PUBLISHER)
+
+        if (-not $prerelease -and -not $buildMsix) {
+          echo "::notice title=MSIX installer skipped::MSIX_PUBLISHER is not set. See tools/msix/README.md to enable the signed installer."
+        }
+
         echo "PRERELEASE=$prerelease" >> $env:GITHUB_ENV
+        echo "BUILD_MSIX=$buildMsix" >> $env:GITHUB_ENV
 
     - name: Get cached build
       id: get-cached-build
@@ -79,7 +89,7 @@ jobs:
         7z a $env:ZipFilename $env:OUTPUT_PATH\*.*
         
     - name: Package the stable Windows installer
-      if: env.PRERELEASE == 'False'
+      if: env.BUILD_MSIX == 'True'
       env:
         MSIX_PUBLISHER: ${{ vars.MSIX_PUBLISHER }}
       run: |
@@ -90,7 +100,7 @@ jobs:
         ./tools/msix/New-Installer.ps1 -PayloadDirectory $env:OUTPUT_PATH -OutputDirectory msix -Version $env:RELEASE_VERSION -Publisher $env:MSIX_PUBLISHER -Repository $env:GITHUB_REPOSITORY
 
     - name: Authenticate to Azure for release signing
-      if: env.PRERELEASE == 'False'
+      if: env.BUILD_MSIX == 'True'
       uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
       with:
         client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -98,7 +108,7 @@ jobs:
         subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
     - name: Sign and timestamp the stable installer
-      if: env.PRERELEASE == 'False'
+      if: env.BUILD_MSIX == 'True'
       uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
       with:
         endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
@@ -110,7 +120,7 @@ jobs:
         timestamp-digest: SHA256
 
     - name: Verify the stable installer
-      if: env.PRERELEASE == 'False'
+      if: env.BUILD_MSIX == 'True'
       run: |
         $signature = Get-AuthenticodeSignature -LiteralPath "msix/ServiceBusExplorer-$env:RELEASE_VERSION.msix"
         if ($signature.Status -ne 'Valid' -or !$signature.TimeStamperCertificate) {
@@ -137,7 +147,7 @@ jobs:
       run: |
         Start-Sleep 1 
         $assets = @($env:ZipFilename, $env:NupkgFilename)
-        if ($env:PRERELEASE -eq 'False') {
+        if ($env:BUILD_MSIX -eq 'True') {
           $assets += "msix/ServiceBusExplorer-$env:RELEASE_VERSION.msix", 'msix/ServiceBusExplorer.appinstaller'
         }
         gh release upload $env:RELEASE_VERSION @assets --clobber
