@@ -125,7 +125,6 @@ namespace ServiceBusExplorer.Forms
             List<EntraTenantIdItem> entraTenantIds)
         {
             InitializeComponent();
-            ThemeManager.SetHeaderBrandLogo(logoPictureBox);
 
             this.configFileUse = configFileUse;
             SetConfigFileUseLabelText(lblConfigFileUse);

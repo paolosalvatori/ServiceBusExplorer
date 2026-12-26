@@ -7,7 +7,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 {
     public static partial class ThemeManager
     {
-        static Color HostedBackground => IsThemed ? Palette.Background : SystemColors.Window;
+        static Color HostedBackground => IsThemed ? Palette.Background : HouseStyle.Background;
 
         public static void SetHostedBackground(Control host)
         {

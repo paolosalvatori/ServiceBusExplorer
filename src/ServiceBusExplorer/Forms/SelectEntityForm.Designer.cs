@@ -237,7 +237,6 @@ namespace ServiceBusExplorer.Forms
             this.Controls.Add(this.grouperTreeView);
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.btnOk);
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "SelectEntityForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Title";

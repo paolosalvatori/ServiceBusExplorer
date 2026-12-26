@@ -22,16 +22,11 @@ namespace ServiceBusExplorer.UIHelpers
                 Name = "btnCopyBody_" + textBox.Name,
                 Text = "Copy Body",
                 Size = new Size(ButtonWidth, ButtonHeight),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(215, 228, 242),
-                ForeColor = SystemColors.ControlText,
                 Font = new Font("Microsoft Sans Serif", 8.25F),
                 Enabled = false,
                 Anchor = AnchorStyles.Top | AnchorStyles.Right
             };
-            btn.FlatAppearance.BorderColor = Color.FromArgb(153, 180, 209);
-            btn.FlatAppearance.MouseDownBackColor = Color.FromArgb(153, 180, 209);
-            btn.FlatAppearance.MouseOverBackColor = Color.FromArgb(153, 180, 209);
+            HouseStyle.Apply(btn);
 
             btn.Click += (s, e) =>
             {

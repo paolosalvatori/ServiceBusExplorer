@@ -609,7 +609,7 @@
 		<Content Include="Images\NewAzureLogo.png" />
 		<Content Include="Images\notepad.png" />
 		<Content Include="Images\Objects.gif" />
-		<Content Include="Images\PaoloAnja.png" />
+		<Content Include="Images\Paolo.png" />
 		<Content Include="Images\Plus.png" />
 		<Content Include="Images\Properties.png" />
 		<Content Include="Images\Property.png" />
@@ -649,7 +649,6 @@
 		<None Include="Images\FindExtension.png" />
 		<None Include="Images\FindExtensionRaised.png" />
 		<None Include="Images\MicrosoftAzureLogo.png" />
-		<None Include="Images\MicrosoftAzureWhiteLogo.png" />
 	</ItemGroup>
 	<ItemGroup>
 		<ProjectReference Include="..\Common\Common.csproj" />
