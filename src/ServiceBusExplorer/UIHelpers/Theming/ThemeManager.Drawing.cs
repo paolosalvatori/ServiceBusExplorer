@@ -12,6 +12,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             if (!IsThemeExcludedControl(control))
             {
                 control.EnabledChanged += EnabledChanged;
+                AttachDisabledDrawing(control);
                 if (control is ButtonBase button)
                     button.ForeColorChanged += ButtonForeColorChanged;
                 if (control is Button)

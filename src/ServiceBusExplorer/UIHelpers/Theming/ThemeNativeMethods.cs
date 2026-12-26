@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 
 namespace ServiceBusExplorer.UIHelpers.Theming
@@ -141,6 +142,63 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             control is ComboBox || control is ListView || control is DataGridView ||
             control is FastColoredTextBoxNS.FastColoredTextBox;
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern IntPtr SendMessage(IntPtr window, int message, StringBuilder text, IntPtr length);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr SendMessage(IntPtr window, int message, IntPtr wParam, out NativeRectangle rectangle);
+
+        // Windows draws the hint of an empty text box in a system gray that is too faint on a dark background.
+        private static void PaintHint(TextBox box, Graphics graphics, Point origin)
+        {
+            if (!ThemeManager.IsDark || !box.Enabled || box.Multiline || box.Focused || box.TextLength > 0)
+                return;
+            var hint = new StringBuilder(256);
+            if (SendMessage(box.Handle, 0x1502, hint, new IntPtr(hint.Capacity)) == IntPtr.Zero || hint.Length == 0) // EM_GETCUEBANNER
+                return;
+            SendMessage(box.Handle, 0x00B2, IntPtr.Zero, out var area); // EM_GETRECT
+            var client = box.ClientRectangle;
+            client.Offset(origin);
+            var text = Rectangle.FromLTRB(area.Left, area.Top, area.Right, area.Bottom);
+            text.Offset(origin);
+            using (var background = new SolidBrush(box.BackColor))
+            {
+                graphics.FillRectangle(background, client);
+                TextRenderer.DrawText(graphics, hint.ToString(), box.Font, text, ThemeManager.Palette.MutedText,
+                    TextFormatFlags.Left | TextFormatFlags.Top | TextFormatFlags.SingleLine |
+                    TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            }
+        }
+
+        // A flat ComboBox always draws its button, and its inner border when disabled, in light system colors.
+        private static void PaintComboButton(Graphics graphics, ComboBox combo)
+        {
+            if (!ThemeManager.IsDark || combo.FlatStyle != FlatStyle.Flat ||
+                combo.DropDownStyle == ComboBoxStyle.Simple || combo.RightToLeft == RightToLeft.Yes)
+                return;
+            var palette = ThemeManager.Palette;
+            var size = combo.ClientSize;
+            var width = SystemInformation.HorizontalScrollBarArrowWidth;
+            var button = new Rectangle(size.Width - width - 1, 1, width, size.Height - 2);
+            using (var surface = new Pen(combo.BackColor))
+            {
+                graphics.DrawRectangle(surface, 1, 1, size.Width - width - 3, size.Height - 3);
+                graphics.DrawRectangle(surface, 2, 2, size.Width - width - 5, size.Height - 5);
+            }
+            using (var background = new SolidBrush(palette.Raised))
+                graphics.FillRectangle(background, button);
+
+            var arrow = Math.Max(2, width / 8);
+            var center = new Point(button.Left + button.Width / 2, button.Top + button.Height / 2);
+            using (var foreground = new SolidBrush(combo.Enabled ? palette.Text : palette.MutedText))
+                graphics.FillPolygon(foreground, new[]
+                {
+                    new Point(center.X - arrow, center.Y - arrow / 2),
+                    new Point(center.X + arrow + 1, center.Y - arrow / 2),
+                    new Point(center.X, center.Y - arrow / 2 + arrow + 1)
+                });
+        }
+
         public static void RefreshInputBorder(Control control)
         {
             if (control.IsHandleCreated && HasInputBorder(control) &&
@@ -167,6 +225,9 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             protected override void WndProc(ref Message m)
             {
                 base.WndProc(ref m);
+                if ((m.Msg == 0x000F || m.Msg == 0x0008) && control is TextBox box) // WM_PAINT, WM_KILLFOCUS
+                    using (var graphics = Graphics.FromHwnd(Handle))
+                        PaintHint(box, graphics, Point.Empty);
                 if (!ThemeManager.IsThemed || control.Width < 4 || control.Height < 4 ||
                     (control is TextBoxBase text && text.BorderStyle == BorderStyle.None) ||
                     (control is ListView list && list.BorderStyle == BorderStyle.None) ||
@@ -177,7 +238,13 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 if (m.Msg == 0x0317 && m.WParam != IntPtr.Zero)
                 {
                     using (var graphics = Graphics.FromHdc(m.WParam))
+                    {
+                        // WM_PRINT draws relative to the window instead of its client area.
+                        if (control is TextBox printed)
+                            PaintHint(printed, graphics, new Point((printed.Width - printed.ClientSize.Width) / 2,
+                                (printed.Height - printed.ClientSize.Height) / 2));
                         PaintBorder(graphics);
+                    }
                 }
                 else if (m.Msg == 0x000F || m.Msg == 0x0085)
                 {
@@ -201,6 +268,8 @@ namespace ServiceBusExplorer.UIHelpers.Theming
 
             private void PaintBorder(Graphics graphics)
             {
+                if (control is ComboBox combo)
+                    PaintComboButton(graphics, combo);
                 using (var border = new Pen(ThemeManager.Palette.Border))
                 {
                     graphics.DrawRectangle(border, 0, 0, control.Width - 1, control.Height - 1);
@@ -304,6 +373,17 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                     graphics.FillRectangle(background, 0, first.Top, Math.Max(0, first.Left), last.Bottom - first.Top);
                     graphics.FillRectangle(background, last.Right, 0,
                         Math.Max(0, tabs.ClientSize.Width - last.Right), last.Bottom);
+                    // Replace the light 3D edge that Windows draws around the tabs that are not selected.
+                    using (var edge = new Pen(ThemeManager.Palette.Background, 2)
+                        { Alignment = System.Drawing.Drawing2D.PenAlignment.Inset })
+                        for (var index = 0; ThemeManager.IsDark && index < tabs.TabCount; index++)
+                        {
+                            if (index == tabs.SelectedIndex)
+                                continue;
+                            var tab = tabs.GetTabRect(index);
+                            graphics.DrawRectangle(edge, tab);
+                            graphics.DrawRectangle(border, tab.X, tab.Y, tab.Width - 1, tab.Height - 1);
+                        }
                     var content = tabs.DisplayRectangle;
                     graphics.FillRectangle(background, 0, last.Bottom, tabs.ClientSize.Width,
                         Math.Max(0, content.Y - last.Bottom));

@@ -50,6 +50,9 @@ public partial class MyForm : ThemedForm
   `ApplyTheme()`.
 - **Colors that carry meaning** (red/yellow/green/blue) are mapped to the palette's error, warning, success and
   accent colors, so keep using ordinary semantic colors in the designer.
+- **Disabled text:** Windows Forms ignores `ForeColor` for disabled buttons, check boxes, radio buttons and labels.
+  The dark theme repaints their text in `MutedText`, except for controls with an image, a glyph that is not on the
+  left, or a label border. Check the disabled state of those yourself.
 - **Owner-drawn tabs:** the theme sizes fixed-size tabs (`ItemSize`) to fit their text. Don't rely on a tiny
   hard-coded `ItemSize` for long captions.
 - **Data the user edits must not be recolored.** Color editing controls are excluded from theming on purpose.

@@ -24,6 +24,13 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             base.OnRenderArrow(e);
         }
 
+        protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e)
+        {
+            // The base renderer draws a light system-colored line above a status strip.
+            if (!(e.ToolStrip is StatusStrip) || ThemeManager.IsHighContrast)
+                base.OnRenderToolStripBorder(e);
+        }
+
         private sealed class DarkColorTable : ProfessionalColorTable
         {
             public DarkColorTable() { UseSystemColors = false; }
@@ -48,6 +55,8 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             public override Color MenuItemBorder => Palette.Border;
             public override Color MenuBorder => Palette.Border;
             public override Color ToolStripBorder => Palette.Border;
+            public override Color GripDark => Palette.Border;
+            public override Color GripLight => Palette.Raised;
             public override Color SeparatorDark => Palette.Border;
             public override Color SeparatorLight => Palette.Raised;
             public override Color ButtonSelectedGradientBegin => Palette.Hover;
