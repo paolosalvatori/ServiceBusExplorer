@@ -19,6 +19,7 @@ namespace ServiceBusExplorer.Tests.Forms
         private readonly IntPtr instance = GetModuleHandle(null);
         internal string TreeViewClassName { get; private set; }
         internal string ListViewClassName { get; private set; }
+        internal string EditClassName { get; private set; }
 
         internal CommonControlsActivationScope()
         {
@@ -57,10 +58,11 @@ namespace ServiceBusExplorer.Tests.Forms
                     if (library == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error());
                     var initialize = (InitializeControls)Marshal.GetDelegateForFunctionPointer(
                         GetProcAddress(library, "InitCommonControlsEx"), typeof(InitializeControls));
-                    var classes = new CommonControls { Size = Marshal.SizeOf(typeof(CommonControls)), Classes = 3 };
+                    var classes = new CommonControls { Size = Marshal.SizeOf(typeof(CommonControls)), Classes = 0x4003 }; // ICC_LISTVIEW_CLASSES | ICC_TREEVIEW_CLASSES | ICC_STANDARD_CLASSES
                     if (!initialize(ref classes)) throw new Win32Exception(Marshal.GetLastWin32Error());
                     TreeViewClassName = RegisterNativeClass("SysTreeView32");
                     ListViewClassName = RegisterNativeClass("SysListView32");
+                    EditClassName = RegisterNativeClass("Edit");
                 }
                 catch { Dispose(); throw; }
             }
@@ -71,6 +73,7 @@ namespace ServiceBusExplorer.Tests.Forms
         {
             try
             {
+                if (EditClassName != null) UnregisterClass(EditClassName, instance);
                 if (ListViewClassName != null) UnregisterClass(ListViewClassName, instance);
                 if (TreeViewClassName != null) UnregisterClass(TreeViewClassName, instance);
                 if (!DeactivateActCtx(0, cookie))

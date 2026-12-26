@@ -180,6 +180,10 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             state.Capture("Background", () => grid.BackgroundColor, value => grid.BackgroundColor = value);
             state.Capture("GridColor", () => grid.GridColor, value => grid.GridColor = value);
             state.Capture("HeadersVisualStyle", () => grid.EnableHeadersVisualStyles, value => grid.EnableHeadersVisualStyles = value);
+            if (HasRaisedHeaderBorder(grid.ColumnHeadersBorderStyle))
+                state.Capture("ColumnHeadersBorder", () => grid.ColumnHeadersBorderStyle, value => grid.ColumnHeadersBorderStyle = value);
+            if (HasRaisedHeaderBorder(grid.RowHeadersBorderStyle))
+                state.Capture("RowHeadersBorder", () => grid.RowHeadersBorderStyle, value => grid.RowHeadersBorderStyle = value);
             CaptureStyle(grid.DefaultCellStyle);
             CaptureStyle(grid.RowsDefaultCellStyle);
             CaptureStyle(grid.AlternatingRowsDefaultCellStyle);
@@ -203,6 +207,11 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             grid.BackgroundColor = Palette.Surface;
             grid.GridColor = Palette.Border;
             grid.EnableHeadersVisualStyles = false;
+            // Raised and sunken borders use light system colors; single borders use GridColor.
+            if (HasRaisedHeaderBorder(grid.ColumnHeadersBorderStyle))
+                grid.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+            if (HasRaisedHeaderBorder(grid.RowHeadersBorderStyle))
+                grid.RowHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
             ApplyStyle(grid.DefaultCellStyle, Palette.Surface);
             ApplyStyle(grid.RowsDefaultCellStyle, Palette.Surface);
             ApplyStyle(grid.AlternatingRowsDefaultCellStyle, Palette.Background);
@@ -214,6 +223,9 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 ApplyStyle(column.DefaultCellStyle, Palette.Surface);
             }
         }
+
+        private static bool HasRaisedHeaderBorder(DataGridViewHeaderBorderStyle style) =>
+            style == DataGridViewHeaderBorderStyle.Raised || style == DataGridViewHeaderBorderStyle.Sunken;
 
         private static void ApplyStyle(DataGridViewCellStyle style, Color background)
         {
