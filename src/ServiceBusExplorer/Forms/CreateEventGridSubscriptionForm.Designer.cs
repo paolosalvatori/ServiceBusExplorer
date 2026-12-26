@@ -88,7 +88,7 @@
             this.grouperMessages.Anchor = ((System.Windows.Forms.AnchorStyles)((((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Bottom) 
             | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
-            this.grouperMessages.BackgroundColor = System.Drawing.Color.White;
+            this.grouperMessages.BackgroundColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.grouperMessages.BackgroundGradientColor = System.Drawing.Color.White;
             this.grouperMessages.BackgroundGradientMode = ServiceBusExplorer.Controls.Grouper.GroupBoxGradientMode.None;
             this.grouperMessages.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
@@ -126,7 +126,7 @@
             // btnAddNewFilter
             // 
             this.btnAddNewFilter.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Left | System.Windows.Forms.AnchorStyles.Right)));
-            this.btnAddNewFilter.BackColor = System.Drawing.Color.White;
+            this.btnAddNewFilter.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.btnAddNewFilter.Enabled = false;
             this.btnAddNewFilter.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
             this.btnAddNewFilter.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
@@ -177,6 +177,7 @@
             // 
             this.comboBoxFilterValue.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
+            this.comboBoxFilterValue.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.comboBoxFilterValue.FormattingEnabled = true;
             this.comboBoxFilterValue.Location = new System.Drawing.Point(33, 343);
             this.comboBoxFilterValue.Name = "comboBoxFilterValue";
@@ -200,6 +201,7 @@
             // 
             this.comboBoxFilterOperator.Anchor = ((System.Windows.Forms.AnchorStyles)(((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Left) 
             | System.Windows.Forms.AnchorStyles.Right)));
+            this.comboBoxFilterOperator.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
             this.comboBoxFilterOperator.FormattingEnabled = true;
             this.comboBoxFilterOperator.Items.AddRange(new object[] {
             "Boolean equals",
@@ -303,7 +305,6 @@
             this.Controls.Add(this.btnOk);
             this.Controls.Add(this.grouperMessages);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.Name = "CreateEventGridSubscriptionForm";

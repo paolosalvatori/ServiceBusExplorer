@@ -40,7 +40,7 @@ namespace ServiceBusExplorer.Forms
         #region Private Fields
         private readonly Bitmap whiteLogoBitmap = new Bitmap(Resources.WhiteLogo);
         private readonly Bitmap azureLogoBitmap = new Bitmap(Resources.AzureLogo);
-        private readonly Bitmap heartBitmap = new Bitmap(Resources.PaoloAnja, new Size(100, 100));
+        private readonly Bitmap paoloBitmap = new Bitmap(Resources.Paolo);
         /// <summary>
         /// A collection of Shape based objects
         /// </summary>
@@ -178,7 +178,7 @@ namespace ServiceBusExplorer.Forms
 
         private void AboutForm_KeyPress(object sender, KeyPressEventArgs e)
         {
-            if (e.KeyChar != 'a')
+            if (char.ToUpperInvariant(e.KeyChar) != 'P')
             {
                 return;
             }
@@ -192,7 +192,7 @@ namespace ServiceBusExplorer.Forms
 
             for (var i = 0; i < count; i++)
             {
-                var shape = new Picture(heartBitmap)
+                var shape = new Picture(paoloBitmap)
                 {
                     Limits = ClientRectangle,
                     Location = new Point(random.Next(ClientRectangle.Width + 16),

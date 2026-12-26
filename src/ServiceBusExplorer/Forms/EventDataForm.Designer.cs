@@ -308,7 +308,6 @@ namespace ServiceBusExplorer.Forms
             this.Controls.Add(this.messagesSplitContainer);
             this.Controls.Add(this.btnSave);
             this.Controls.Add(this.btnClose);
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "EventDataForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "View Event";

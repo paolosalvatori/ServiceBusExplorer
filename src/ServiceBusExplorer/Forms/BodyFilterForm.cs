@@ -7,6 +7,7 @@ using Microsoft.ServiceBus.Messaging;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using ServiceBusExplorer.Helpers;
+using ServiceBusExplorer.UIHelpers;
 
 namespace ServiceBusExplorer.Forms
 {
@@ -14,7 +15,7 @@ namespace ServiceBusExplorer.Forms
     {
         private readonly TextBox propertyFilter = new TextBox { Name = "propertyFilter" };
         private readonly TextBox freeText = new TextBox { Name = "freeText" };
-        private readonly ComboBox jsonPath = new ComboBox { Name = "jsonPath", DropDownStyle = ComboBoxStyle.DropDown };
+        private readonly ComboBox jsonPath = new ComboBox { Name = "jsonPath", DropDownStyle = ComboBoxStyle.DropDown, FlatStyle = FlatStyle.Flat };
         private readonly TextBox jsonValue = new TextBox { Name = "jsonValue" };
         private readonly CheckBox caseSensitive = new CheckBox { Text = "Case sensitive (body and JSON value)", AutoSize = true };
         private readonly TextBox reason = new TextBox { Name = "deadLetterReason" };
@@ -112,7 +113,8 @@ namespace ServiceBusExplorer.Forms
                 PropertyFilter = null;
                 DialogResult = DialogResult.OK;
             };
-            buttons.Controls.AddRange(new Control[] { cancel, apply, clear });
+            foreach (var button in new[] { cancel, apply, clear })
+                buttons.Controls.Add(HouseStyle.Apply(button));
             layout.Controls.Add(buttons, 0, layout.RowCount++);
             layout.SetColumnSpan(buttons, 2);
             Controls.Add(layout);

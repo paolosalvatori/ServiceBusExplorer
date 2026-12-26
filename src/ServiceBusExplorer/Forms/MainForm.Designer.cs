@@ -350,7 +350,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem18 = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripSeparator62 = new System.Windows.Forms.ToolStripSeparator();
             this.createConsumerGroupListenerMenuItem = new System.Windows.Forms.ToolStripMenuItem();
-            this.logoPictureBox = new System.Windows.Forms.PictureBox();
             this.relayServiceFolderContextMenuStrip = new System.Windows.Forms.ContextMenuStrip(this.components);
             this.toolStripMenuItem1 = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem2 = new System.Windows.Forms.ToolStripMenuItem();
@@ -418,7 +417,6 @@ namespace ServiceBusExplorer.Forms
             this.partitionContextMenuStrip.SuspendLayout();
             this.partitionsContextMenuStrip.SuspendLayout();
             this.consumerGroupContextMenuStrip.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.logoPictureBox)).BeginInit();
             this.relayServiceFolderContextMenuStrip.SuspendLayout();
             this.relayContextMenuStrip.SuspendLayout();
             this.panelTreeView.SuspendLayout();
@@ -2991,18 +2989,6 @@ namespace ServiceBusExplorer.Forms
     "tion.";
             this.createConsumerGroupListenerMenuItem.Click += new System.EventHandler(this.createEntityListenerMenuItem_Click);
             //
-            // logoPictureBox
-            //
-            this.logoPictureBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.logoPictureBox.BackgroundImage = global::ServiceBusExplorer.Properties.Resources.MicrosoftAzureWhiteLogo;
-            this.logoPictureBox.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.logoPictureBox.Location = new System.Drawing.Point(1304, 16);
-            this.logoPictureBox.Margin = new System.Windows.Forms.Padding(4);
-            this.logoPictureBox.Name = "logoPictureBox";
-            this.logoPictureBox.Size = new System.Drawing.Size(96, 12);
-            this.logoPictureBox.TabIndex = 23;
-            this.logoPictureBox.TabStop = false;
-            //
             // relayServiceFolderContextMenuStrip
             //
             this.relayServiceFolderContextMenuStrip.ImageScalingSize = new System.Drawing.Size(20, 20);
@@ -3154,7 +3140,7 @@ namespace ServiceBusExplorer.Forms
             this.linkLabelNewVersionAvailable.Font = new System.Drawing.Font("Microsoft Sans Serif", 9F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.linkLabelNewVersionAvailable.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(184)))));
             this.linkLabelNewVersionAvailable.LinkColor = System.Drawing.Color.FromArgb(((int)(((byte)(0)))), ((int)(((byte)(95)))), ((int)(((byte)(184)))));
-            this.linkLabelNewVersionAvailable.Location = new System.Drawing.Point(1050, 15);
+            this.linkLabelNewVersionAvailable.Location = new System.Drawing.Point(1251, 15);
             this.linkLabelNewVersionAvailable.Margin = new System.Windows.Forms.Padding(4, 0, 4, 0);
             this.linkLabelNewVersionAvailable.Name = "linkLabelNewVersionAvailable";
             this.linkLabelNewVersionAvailable.Size = new System.Drawing.Size(149, 15);
@@ -3324,11 +3310,9 @@ namespace ServiceBusExplorer.Forms
             this.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.ClientSize = new System.Drawing.Size(1416, 840);
             this.Controls.Add(this.linkLabelNewVersionAvailable);
-            this.Controls.Add(this.logoPictureBox);
             this.Controls.Add(this.mainSplitContainer);
             this.Controls.Add(this.statusStrip);
             this.Controls.Add(this.mainMenuStrip);
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.KeyPreview = true;
             this.Name = "MainForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
@@ -3377,7 +3361,6 @@ namespace ServiceBusExplorer.Forms
             this.partitionContextMenuStrip.ResumeLayout(false);
             this.partitionsContextMenuStrip.ResumeLayout(false);
             this.consumerGroupContextMenuStrip.ResumeLayout(false);
-            ((System.ComponentModel.ISupportInitialize)(this.logoPictureBox)).EndInit();
             this.relayServiceFolderContextMenuStrip.ResumeLayout(false);
             this.relayContextMenuStrip.ResumeLayout(false);
             this.panelTreeView.ResumeLayout(false);
@@ -3484,7 +3467,6 @@ namespace ServiceBusExplorer.Forms
         private System.Windows.Forms.ToolStripMenuItem deleteEntityMenuItem;
         private System.Windows.Forms.ToolStripMenuItem actionsToolStripMenuItem;
         private System.Windows.Forms.MenuStrip mainMenuStrip;
-        private System.Windows.Forms.PictureBox logoPictureBox;
         private System.Windows.Forms.ContextMenuStrip queueFolderContextMenuStrip;
         private System.Windows.Forms.ToolStripMenuItem folderCreateQueueMenuItem;
         private System.Windows.Forms.ToolStripMenuItem folderDeleteQueuesMenuItem;

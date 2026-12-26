@@ -22,7 +22,6 @@ namespace ServiceBusExplorer.Forms
         public EventGridConnectForm()
         {
             InitializeComponent();
-            ThemeManager.SetHeaderBrandLogo(pbAzure);
         }
 
         private void customCloud_CheckedChanged(object sender, EventArgs e)

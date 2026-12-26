@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using Azure;
 using Azure.ResourceManager.EventHubs;
 using ServiceBusExplorer.Helpers;
+using ServiceBusExplorer.UIHelpers;
 
 namespace ServiceBusExplorer.Forms
 {
@@ -56,8 +57,8 @@ namespace ServiceBusExplorer.Forms
             layout.Controls.Add(new Label { Text = "User metadata (empty clears the value)", AutoSize = true }, 0, 6);
             layout.Controls.Add(metadata, 0, 7);
             var actions = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill };
-            actions.Controls.Add(refresh);
-            actions.Controls.Add(save);
+            actions.Controls.Add(HouseStyle.Apply(refresh));
+            actions.Controls.Add(HouseStyle.Apply(save));
             layout.Controls.Add(actions, 0, 8);
             layout.Controls.Add(status, 0, 9);
             Controls.Add(layout);

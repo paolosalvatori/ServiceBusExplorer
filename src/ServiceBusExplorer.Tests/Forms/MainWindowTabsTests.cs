@@ -58,6 +58,42 @@ namespace ServiceBusExplorer.Tests.Forms
             });
         }
 
+        [Theory]
+        [InlineData("Debug Version")]
+        [InlineData("New Version 16.14.12 is available")]
+        public void VersionText_StaysNextToTheRightEdge(string text)
+        {
+            RunOnSta(false, () =>
+            {
+                using var form = CreateMainWindow();
+                var link = (LinkLabel)typeof(MainForm).GetField("linkLabelNewVersionAvailable", Any).GetValue(form);
+                var gap = form.ClientSize.Width - link.Right;
+
+                typeof(MainForm).GetMethod("SetNewVersionText", Any).Invoke(form, [text]);
+                form.Show();
+
+                link.Text.Should().Be(text);
+                (form.ClientSize.Width - link.Right).Should().Be(gap).And.BeGreaterThan(0);
+                form.Hide();
+            });
+        }
+
+        [Fact]
+        public void NamespaceNode_UsesTheCurrentAzureLogo()
+        {
+            RunOnSta(false, () =>
+            {
+                using var form = CreateMainWindow();
+                var images = (ImageList)typeof(MainForm).GetField("imageList", Any).GetValue(form);
+                using var logo = new Bitmap(images.Images["AzureLogo.ico"]);
+
+                // The light blue right leg of the logo.
+                var leg = logo.GetPixel(14, 10);
+                leg.G.Should().BeGreaterThan(150);
+                leg.B.Should().BeGreaterThan(200);
+            });
+        }
+
         // Runs the designer code of the main window only. Its constructor reads the settings and starts the log.
         private static MainForm CreateMainWindow()
         {

@@ -73,7 +73,6 @@ namespace ServiceBusExplorer.Forms
             this.cboTenantIds = new System.Windows.Forms.ComboBox();
             this.txtIssuerSecret = new System.Windows.Forms.TextBox();
             this.txtEntityPath = new System.Windows.Forms.TextBox();
-            this.logoPictureBox = new System.Windows.Forms.PictureBox();
             this.btnSave = new System.Windows.Forms.Button();
             this.btnRename = new System.Windows.Forms.Button();
             this.btnDelete = new System.Windows.Forms.Button();
@@ -102,7 +101,6 @@ namespace ServiceBusExplorer.Forms
             this.lblEntityPath = new System.Windows.Forms.Label();
             this.grouperServiceBusNamespaces = new ServiceBusExplorer.Controls.Grouper();
             this.cboServiceBusNamespace = new System.Windows.Forms.ComboBox();
-            ((System.ComponentModel.ISupportInitialize)(this.logoPictureBox)).BeginInit();
             this.grouperConfigFileUse.SuspendLayout();
             this.grouperFilters.SuspendLayout();
             this.grouperServiceBusNamespaceSettings.SuspendLayout();
@@ -359,18 +357,6 @@ namespace ServiceBusExplorer.Forms
             this.txtEntityPath.Size = new System.Drawing.Size(336, 20);
             this.txtEntityPath.TabIndex = 6;
             this.toolTip.SetToolTip(this.txtEntityPath, "Gets or sets the entity path (queue, topic, or event hub name).");
-            // 
-            // logoPictureBox
-            // 
-            this.logoPictureBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.logoPictureBox.BackgroundImage = global::ServiceBusExplorer.Properties.Resources.MicrosoftAzureWhiteLogo;
-            this.logoPictureBox.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.logoPictureBox.ErrorImage = null;
-            this.logoPictureBox.Location = new System.Drawing.Point(657, 8);
-            this.logoPictureBox.Name = "logoPictureBox";
-            this.logoPictureBox.Size = new System.Drawing.Size(110, 14);
-            this.logoPictureBox.TabIndex = 34;
-            this.logoPictureBox.TabStop = false;
             // 
             // btnSave
             // 
@@ -788,13 +774,11 @@ namespace ServiceBusExplorer.Forms
             this.Controls.Add(this.btnRename);
             this.Controls.Add(this.btnSave);
             this.Controls.Add(this.grouperFilters);
-            this.Controls.Add(this.logoPictureBox);
             this.Controls.Add(this.grouperServiceBusNamespaceSettings);
             this.Controls.Add(this.grouperServiceBusNamespaces);
             this.Controls.Add(this.btnOk);
             this.Controls.Add(this.btnCancel);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.KeyPreview = true;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
@@ -802,7 +786,6 @@ namespace ServiceBusExplorer.Forms
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Connect to a Service Bus Namespace";
             this.KeyPress += new System.Windows.Forms.KeyPressEventHandler(this.ConnectForm_KeyPress);
-            ((System.ComponentModel.ISupportInitialize)(this.logoPictureBox)).EndInit();
             this.grouperConfigFileUse.ResumeLayout(false);
             this.grouperConfigFileUse.PerformLayout();
             this.grouperFilters.ResumeLayout(false);
@@ -829,7 +812,6 @@ namespace ServiceBusExplorer.Forms
         private System.Windows.Forms.Label lblIssuerNameOrTenantId;
         private System.Windows.Forms.Label lblNamespace;
         private System.Windows.Forms.ComboBox cboAuthMode;
-        private System.Windows.Forms.PictureBox logoPictureBox;
         private System.Windows.Forms.ToolTip toolTip;
         private Grouper grouperFilters;
         private System.Windows.Forms.TextBox txtQueueFilterExpression;

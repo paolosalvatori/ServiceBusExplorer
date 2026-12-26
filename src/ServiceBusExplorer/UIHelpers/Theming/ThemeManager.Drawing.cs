@@ -13,6 +13,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             {
                 control.EnabledChanged += EnabledChanged;
                 AttachDisabledDrawing(control);
+                AttachNativeSurfaceDrawing(control);
                 if (control is ButtonBase button)
                     button.ForeColorChanged += ButtonForeColorChanged;
                 if (control is Button)

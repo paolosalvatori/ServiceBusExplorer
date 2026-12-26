@@ -34,7 +34,6 @@ namespace ServiceBusExplorer.Forms
             System.ComponentModel.ComponentResourceManager resources = new System.ComponentModel.ComponentResourceManager(typeof(EventGridConnectForm));
             this.btnOk = new System.Windows.Forms.Button();
             this.btnCancel = new System.Windows.Forms.Button();
-            this.pbAzure = new System.Windows.Forms.PictureBox();
             this.grouperEventGridNamespaceSettings = new ServiceBusExplorer.Controls.Grouper();
             this.cloudGroupBox = new System.Windows.Forms.GroupBox();
             this.btnPublicCloud = new System.Windows.Forms.RadioButton();
@@ -49,7 +48,6 @@ namespace ServiceBusExplorer.Forms
             this.lblSubscriptionId = new System.Windows.Forms.Label();
             this.txtNamespaceName = new System.Windows.Forms.TextBox();
             this.lblNamespaceName = new System.Windows.Forms.Label();
-            ((System.ComponentModel.ISupportInitialize)(this.pbAzure)).BeginInit();
             this.grouperEventGridNamespaceSettings.SuspendLayout();
             this.cloudGroupBox.SuspendLayout();
             this.SuspendLayout();
@@ -87,21 +85,9 @@ namespace ServiceBusExplorer.Forms
             this.btnCancel.UseVisualStyleBackColor = false;
             this.btnCancel.Click += new System.EventHandler(this.btnCancel_Click);
             // 
-            // pbAzure
-            // 
-            this.pbAzure.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.pbAzure.BackgroundImage = global::ServiceBusExplorer.Properties.Resources.MicrosoftAzureWhiteLogo;
-            this.pbAzure.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.pbAzure.ErrorImage = null;
-            this.pbAzure.Location = new System.Drawing.Point(281, 9);
-            this.pbAzure.Name = "pbAzure";
-            this.pbAzure.Size = new System.Drawing.Size(110, 14);
-            this.pbAzure.TabIndex = 48;
-            this.pbAzure.TabStop = false;
-            // 
             // grouperEventGridNamespaceSettings
             // 
-            this.grouperEventGridNamespaceSettings.BackgroundColor = System.Drawing.Color.White;
+            this.grouperEventGridNamespaceSettings.BackgroundColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.grouperEventGridNamespaceSettings.BackgroundGradientColor = System.Drawing.Color.White;
             this.grouperEventGridNamespaceSettings.BackgroundGradientMode = ServiceBusExplorer.Controls.Grouper.GroupBoxGradientMode.None;
             this.grouperEventGridNamespaceSettings.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
@@ -285,19 +271,16 @@ namespace ServiceBusExplorer.Forms
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.CancelButton = this.btnCancel;
             this.ClientSize = new System.Drawing.Size(414, 388);
-            this.Controls.Add(this.pbAzure);
             this.Controls.Add(this.btnOk);
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.grouperEventGridNamespaceSettings);
             this.FormBorderStyle = System.Windows.Forms.FormBorderStyle.FixedDialog;
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.KeyPreview = true;
             this.MaximizeBox = false;
             this.MinimizeBox = false;
             this.Name = "EventGridConnectForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterParent;
             this.Text = "Connect to an Event Grid Namespace";
-            ((System.ComponentModel.ISupportInitialize)(this.pbAzure)).EndInit();
             this.grouperEventGridNamespaceSettings.ResumeLayout(false);
             this.grouperEventGridNamespaceSettings.PerformLayout();
             this.cloudGroupBox.ResumeLayout(false);
@@ -324,6 +307,5 @@ namespace ServiceBusExplorer.Forms
         private System.Windows.Forms.TextBox txtCustomId;
         private System.Windows.Forms.Button btnOk;
         private System.Windows.Forms.Button btnCancel;
-        private System.Windows.Forms.PictureBox pbAzure;
     }
 }

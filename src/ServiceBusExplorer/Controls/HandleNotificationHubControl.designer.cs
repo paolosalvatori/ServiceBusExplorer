@@ -628,7 +628,12 @@
             this.btnLoadFcmV1.Size = new System.Drawing.Size(124, 24);
             this.btnLoadFcmV1.TabIndex = 5;
             this.btnLoadFcmV1.Text = "Load v1 JSON...";
-            this.btnLoadFcmV1.UseVisualStyleBackColor = true;
+            this.btnLoadFcmV1.UseVisualStyleBackColor = false;
+            this.btnLoadFcmV1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
+            this.btnLoadFcmV1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnLoadFcmV1.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
+            this.btnLoadFcmV1.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
+            this.btnLoadFcmV1.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
             this.btnLoadFcmV1.Click += new System.EventHandler(this.LoadFcmV1Credential);
             //
             // btnRemoveFcmV1
@@ -639,7 +644,12 @@
             this.btnRemoveFcmV1.Size = new System.Drawing.Size(100, 24);
             this.btnRemoveFcmV1.TabIndex = 6;
             this.btnRemoveFcmV1.Text = "Remove v1";
-            this.btnRemoveFcmV1.UseVisualStyleBackColor = true;
+            this.btnRemoveFcmV1.UseVisualStyleBackColor = false;
+            this.btnRemoveFcmV1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
+            this.btnRemoveFcmV1.FlatStyle = System.Windows.Forms.FlatStyle.Flat;
+            this.btnRemoveFcmV1.FlatAppearance.BorderColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
+            this.btnRemoveFcmV1.FlatAppearance.MouseDownBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
+            this.btnRemoveFcmV1.FlatAppearance.MouseOverBackColor = System.Drawing.Color.FromArgb(((int)(((byte)(153)))), ((int)(((byte)(180)))), ((int)(((byte)(209)))));
             this.btnRemoveFcmV1.Click += new System.EventHandler(this.btnRemoveFcmV1_Click);
             //
             // grouperWindowsPhoneNotificationSettings

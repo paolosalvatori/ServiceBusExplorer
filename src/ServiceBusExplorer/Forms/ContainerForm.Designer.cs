@@ -91,7 +91,6 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem8 = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem9 = new System.Windows.Forms.ToolStripMenuItem();
             this.toolStripMenuItem10 = new System.Windows.Forms.ToolStripMenuItem();
-            this.logoPictureBox = new System.Windows.Forms.PictureBox();
             ((System.ComponentModel.ISupportInitialize)(this.mainSplitContainer)).BeginInit();
             this.mainSplitContainer.Panel1.SuspendLayout();
             this.mainSplitContainer.Panel2.SuspendLayout();
@@ -99,7 +98,6 @@ namespace ServiceBusExplorer.Forms
             this.panelLog.SuspendLayout();
             this.logContextMenuStrip.SuspendLayout();
             this.mainMenuStrip.SuspendLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.logoPictureBox)).BeginInit();
             this.SuspendLayout();
             // 
             // mainSplitContainer
@@ -430,27 +428,14 @@ namespace ServiceBusExplorer.Forms
             this.toolStripMenuItem10.Text = "&About Service Bus Explorer";
             this.toolStripMenuItem10.Click += new System.EventHandler(this.aboutToolStripMenuItem_Click);
             // 
-            // logoPictureBox
-            // 
-            this.logoPictureBox.Anchor = ((System.Windows.Forms.AnchorStyles)((System.Windows.Forms.AnchorStyles.Top | System.Windows.Forms.AnchorStyles.Right)));
-            this.logoPictureBox.BackgroundImage = global::ServiceBusExplorer.Properties.Resources.MicrosoftAzureWhiteLogo;
-            this.logoPictureBox.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
-            this.logoPictureBox.Location = new System.Drawing.Point(914, 13);
-            this.logoPictureBox.Name = "logoPictureBox";
-            this.logoPictureBox.Size = new System.Drawing.Size(110, 14);
-            this.logoPictureBox.TabIndex = 24;
-            this.logoPictureBox.TabStop = false;
-            // 
             // ContainerForm
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
             this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
             this.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.ClientSize = new System.Drawing.Size(1040, 753);
-            this.Controls.Add(this.logoPictureBox);
             this.Controls.Add(this.mainMenuStrip);
             this.Controls.Add(this.mainSplitContainer);
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.KeyPreview = true;
             this.Name = "ContainerForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
@@ -466,7 +451,6 @@ namespace ServiceBusExplorer.Forms
             this.logContextMenuStrip.ResumeLayout(false);
             this.mainMenuStrip.ResumeLayout(false);
             this.mainMenuStrip.PerformLayout();
-            ((System.ComponentModel.ISupportInitialize)(this.logoPictureBox)).EndInit();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -477,7 +461,6 @@ namespace ServiceBusExplorer.Forms
         private System.Windows.Forms.SplitContainer mainSplitContainer;
         private HeaderPanel panelLog;
         private System.Windows.Forms.ListBox lstLog;
-        private System.Windows.Forms.PictureBox logoPictureBox;
         private System.Windows.Forms.ToolStripMenuItem editToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem clearLogToolStripMenuItem;
         private System.Windows.Forms.ToolStripMenuItem saveLogToolStripMenuItem;

@@ -61,6 +61,16 @@ namespace ServiceBusExplorer.Properties {
         }
         
         /// <summary>
+        ///   Looks up a localized resource of type System.Drawing.Icon similar to (Icon).
+        /// </summary>
+        public static System.Drawing.Icon AppIcon {
+            get {
+                object obj = ResourceManager.GetObject("AppIcon", resourceCulture);
+                return ((System.Drawing.Icon)(obj));
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
         public static System.Drawing.Bitmap AzureLogo {
@@ -143,19 +153,9 @@ namespace ServiceBusExplorer.Properties {
         /// <summary>
         ///   Looks up a localized resource of type System.Drawing.Bitmap.
         /// </summary>
-        public static System.Drawing.Bitmap MicrosoftAzureWhiteLogo {
+        public static System.Drawing.Bitmap Paolo {
             get {
-                object obj = ResourceManager.GetObject("MicrosoftAzureWhiteLogo", resourceCulture);
-                return ((System.Drawing.Bitmap)(obj));
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized resource of type System.Drawing.Bitmap.
-        /// </summary>
-        public static System.Drawing.Bitmap PaoloAnja {
-            get {
-                object obj = ResourceManager.GetObject("PaoloAnja", resourceCulture);
+                object obj = ResourceManager.GetObject("Paolo", resourceCulture);
                 return ((System.Drawing.Bitmap)(obj));
             }
         }

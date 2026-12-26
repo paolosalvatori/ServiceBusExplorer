@@ -445,7 +445,6 @@ namespace ServiceBusExplorer.Forms
             this.Controls.Add(this.btnSave);
             this.Controls.Add(this.btnSubmit);
             this.Controls.Add(this.btnClose);
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "MessageForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Repair and Resubmit Message";

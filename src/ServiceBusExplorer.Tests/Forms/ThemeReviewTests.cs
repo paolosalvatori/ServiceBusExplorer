@@ -66,10 +66,7 @@ namespace ServiceBusExplorer.Tests.Forms
                 using var host = new Panel { BackColor = lightHeaderBackground };
                 var form = (MainForm)FormatterServices.GetUninitializedObject(typeof(MainForm));
                 using var link = new LinkLabel { AutoSize = false, Size = new Size(160, 24) };
-                using var logo = new PictureBox { Size = new Size(96, 12) };
                 host.Controls.Add(link);
-                host.Controls.Add(logo);
-                ThemeManager.SetHeaderBrandLogo(logo);
                 var linkClicked = false;
                 link.LinkClicked += (_, _) => linkClicked = true;
                 typeof(MainForm).GetField("linkLabelNewVersionAvailable",
@@ -93,26 +90,26 @@ namespace ServiceBusExplorer.Tests.Forms
                     new MouseEventArgs(MouseButtons.Left, 1, 8, 8, 0));
                 linkClicked.Should().BeFalse();
 
-                AssertBrandAppearance(link, logo, ThemeManager.LightHeaderBrandColor, lightHeaderBackground);
+                AssertBrandAppearance(link, ThemeManager.LightHeaderBrandColor, lightHeaderBackground);
                 AssertRenderedTextContrast(link, lightHeaderBackground);
 
                 ThemeManager.SetThemeMode(ThemeMode.Dark);
-                AssertBrandAppearance(link, logo, Color.White, ThemePalette.Dark.Background);
+                AssertBrandAppearance(link, Color.White, ThemePalette.Dark.Background);
                 AssertRenderedTextContrast(link, ThemePalette.Dark.Background);
 
                 ThemeManager.HighContrastProvider = () => true;
                 NotifyPreferencesChanged(UserPreferenceCategory.Accessibility);
-                AssertBrandAppearance(link, logo, SystemColors.WindowText, SystemColors.Control);
+                AssertBrandAppearance(link, SystemColors.WindowText, SystemColors.Control);
 
                 ThemeManager.HighContrastProvider = () => false;
                 ThemeManager.SetThemeMode(ThemeMode.Light);
-                AssertBrandAppearance(link, logo, ThemeManager.LightHeaderBrandColor, lightHeaderBackground);
+                AssertBrandAppearance(link, ThemeManager.LightHeaderBrandColor, lightHeaderBackground);
             });
         }
 #endif
 
         [Fact]
-        public void HeaderBrandLogoAndText_MatchAcrossLightDarkAndHighContrastThemes()
+        public void HeaderBrandText_MatchesAcrossLightDarkAndHighContrastThemes()
         {
             RunOnSta(() =>
             {
@@ -124,27 +121,24 @@ namespace ServiceBusExplorer.Tests.Forms
 
                 using var form = new ThemedForm { BackColor = lightHeaderBackground };
                 using var label = new LinkLabel { Text = "Header Status" };
-                using var logo = new PictureBox();
                 form.Controls.Add(label);
-                form.Controls.Add(logo);
-                ThemeManager.SetHeaderBrandLogo(logo);
                 ThemeManager.SetHeaderBrandText(label);
                 ThemeManager.Register(form);
 
                 for (var cycle = 0; cycle < 2; cycle++)
                 {
-                    AssertBrandAppearance(label, logo, ThemeManager.LightHeaderBrandColor, lightHeaderBackground);
+                    AssertBrandAppearance(label, ThemeManager.LightHeaderBrandColor, lightHeaderBackground);
 
                     ThemeManager.SetThemeMode(ThemeMode.Dark);
-                    AssertBrandAppearance(label, logo, Color.White, ThemePalette.Dark.Background);
+                    AssertBrandAppearance(label, Color.White, ThemePalette.Dark.Background);
 
                     ThemeManager.HighContrastProvider = () => true;
                     NotifyPreferencesChanged(UserPreferenceCategory.Accessibility);
-                    AssertBrandAppearance(label, logo, SystemColors.WindowText, SystemColors.Control);
+                    AssertBrandAppearance(label, SystemColors.WindowText, SystemColors.Control);
 
                     ThemeManager.HighContrastProvider = () => false;
                     NotifyPreferencesChanged(UserPreferenceCategory.Accessibility);
-                    AssertBrandAppearance(label, logo, Color.White, ThemePalette.Dark.Background);
+                    AssertBrandAppearance(label, Color.White, ThemePalette.Dark.Background);
 
                     ThemeManager.SetThemeMode(ThemeMode.Light);
                 }
@@ -152,54 +146,19 @@ namespace ServiceBusExplorer.Tests.Forms
         }
 
         [Fact]
-        public void HeaderBrandForms_UseAzureBlueLogoInLightModeAndWhiteInDarkMode()
+        public void SetHeaderBrandText_RejectsNullAndForeignThreads()
         {
             RunOnSta(() =>
             {
-                var helper = new ServiceBusHelper((_, _) => { });
-                using var connectForm = new ConnectForm(helper, ConfigFileUse.ApplicationConfig, []);
-                using var eventGridForm = new EventGridConnectForm();
-                var connectLogo = connectForm.Controls.Find("logoPictureBox", true).Single()
-                    .Should().BeOfType<PictureBox>().Which;
-                var eventGridLogo = eventGridForm.Controls.Find("pbAzure", true).Single()
-                    .Should().BeOfType<PictureBox>().Which;
-
-                ThemeManager.Register(connectForm);
-                ThemeManager.Register(eventGridForm);
-                AssertLogoTint(connectLogo, ThemeManager.LightHeaderBrandColor);
-                AssertLogoTint(eventGridLogo, ThemeManager.LightHeaderBrandColor);
-
-                ThemeManager.SetThemeMode(ThemeMode.Dark);
-                AssertLogoTint(connectLogo, Color.White);
-                AssertLogoTint(eventGridLogo, Color.White);
-
-                ThemeManager.SetThemeMode(ThemeMode.Light);
-                AssertLogoTint(connectLogo, ThemeManager.LightHeaderBrandColor);
-                AssertLogoTint(eventGridLogo, ThemeManager.LightHeaderBrandColor);
-            });
-        }
-
-        [Fact]
-        public void SetHeaderBrandHelpers_RejectNullAndForeignThreads()
-        {
-            RunOnSta(() =>
-            {
-                Action nullLogo = () => ThemeManager.SetHeaderBrandLogo(null);
                 Action nullText = () => ThemeManager.SetHeaderBrandText(null);
-                nullLogo.Should().Throw<ArgumentNullException>().Which.ParamName.Should().Be("pictureBox");
                 nullText.Should().Throw<ArgumentNullException>().Which.ParamName.Should().Be("control");
 
-                using var logo = new PictureBox();
                 using var label = new Label();
-                ThemeManager.Register(logo);
                 ThemeManager.Register(label);
 
                 RunOnWorker(() =>
                 {
-                    Action crossThreadLogo = () => ThemeManager.SetHeaderBrandLogo(logo);
                     Action crossThreadText = () => ThemeManager.SetHeaderBrandText(label);
-                    crossThreadLogo.Should().Throw<InvalidOperationException>()
-                        .WithMessage("Apply themes on the control's UI thread.");
                     crossThreadText.Should().Throw<InvalidOperationException>()
                         .WithMessage("Apply themes on the control's UI thread.");
                 }, true);
@@ -399,7 +358,8 @@ namespace ServiceBusExplorer.Tests.Forms
                 RaiseControlEvent(button, "OnMouseDown", new MouseEventArgs(MouseButtons.Left, 1, 2, 2, 0));
                 ThemeManager.Apply(button);
                 button.ForeColor.ToArgb().Should().Be((highContrast ? SystemColors.WindowText : ThemePalette.Dark.SelectionText).ToArgb());
-                RaiseControlEvent(button, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, 2, 2, 0));
+                // Release outside the button. Inside it, this is a click that closes the form when no other window covers it.
+                RaiseControlEvent(button, "OnMouseUp", new MouseEventArgs(MouseButtons.Left, 1, -5, -5, 0));
                 RaiseControlEvent(button, "OnMouseLeave", EventArgs.Empty);
                 button.ForeColor.ToArgb().Should().Be(ThemeManager.Palette.Text.ToArgb());
                 button.Enabled = false;
@@ -851,37 +811,10 @@ namespace ServiceBusExplorer.Tests.Forms
             });
         }
 
-        static void AssertBrandAppearance(Control text, PictureBox logo, Color expectedForeground, Color expectedBackground)
+        static void AssertBrandAppearance(Control text, Color expectedForeground, Color expectedBackground)
         {
             text.ForeColor.ToArgb().Should().Be(expectedForeground.ToArgb());
             text.BackColor.ToArgb().Should().Be(expectedBackground.ToArgb());
-            logo.BackColor.ToArgb().Should().Be(expectedBackground.ToArgb());
-            AssertLogoTint(logo, expectedForeground);
-        }
-
-        static void AssertLogoTint(PictureBox logo, Color expectedColor)
-        {
-            var bitmap = logo.BackgroundImage.Should().BeOfType<Bitmap>().Subject;
-            var opaquePixels = new List<Color>();
-            var hasTransparentPixels = false;
-            for (var y = 0; y < bitmap.Height; y++)
-            {
-                for (var x = 0; x < bitmap.Width; x++)
-                {
-                    var pixel = bitmap.GetPixel(x, y);
-                    if (pixel.A == 0)
-                        hasTransparentPixels = true;
-                    else
-                        opaquePixels.Add(pixel);
-                }
-            }
-
-            hasTransparentPixels.Should().BeTrue();
-            opaquePixels.Should().NotBeEmpty();
-            opaquePixels.Should().OnlyContain(pixel =>
-                pixel.R == expectedColor.R &&
-                pixel.G == expectedColor.G &&
-                pixel.B == expectedColor.B);
         }
 
         static void AssertRenderedTextContrast(Control control, Color background)

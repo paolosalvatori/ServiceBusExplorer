@@ -188,7 +188,6 @@ namespace ServiceBusExplorer.Forms
             this.Controls.Add(this.grouperCaption);
             this.Controls.Add(this.btnCancel);
             this.Controls.Add(this.btnOk);
-            this.Icon = ((System.Drawing.Icon)(resources.GetObject("$this.Icon")));
             this.Name = "TextForm";
             this.StartPosition = System.Windows.Forms.FormStartPosition.CenterScreen;
             this.Text = "Enter Expression";

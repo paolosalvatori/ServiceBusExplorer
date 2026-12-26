@@ -140,7 +140,8 @@ namespace ServiceBusExplorer.UIHelpers.Theming
         }
 
         private static bool HasInputBorder(Control control) => control is TextBoxBase || control is UpDownBase ||
-            control is ComboBox || control is ListView || control is DataGridView ||
+            control is ComboBox || control is ListView || control is ListBox || control is DataGridView ||
+            control is DateTimePicker ||
             control is FastColoredTextBoxNS.FastColoredTextBox;
 
         [DllImport("user32.dll", CharSet = CharSet.Unicode)]
@@ -210,6 +211,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
         private sealed class InputBorderWindow : NativeWindow, IDisposable
         {
             private readonly Control control;
+            private HeaderWindow header;
 
             public InputBorderWindow(Control control)
             {
@@ -221,17 +223,34 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             }
 
             private void HandleCreated(object sender, EventArgs e) => AssignHandle(control.Handle);
-            private void HandleDestroyed(object sender, EventArgs e) => ReleaseHandle();
+
+            private void HandleDestroyed(object sender, EventArgs e)
+            {
+                header?.ReleaseHandle();
+                header = null;
+                ReleaseHandle();
+            }
 
             protected override void WndProc(ref Message m)
             {
+                if (m.Msg == 0x000F && control is DateTimePicker && ThemeManager.IsThemed && PaintDatePicker())
+                {
+                    m.Result = IntPtr.Zero;
+                    return;
+                }
                 base.WndProc(ref m);
+                if (m.Msg == 0x000F && header == null && control is ListView details)
+                    header = HeaderWindow.Attach(details);
+                if (m.Msg == 0x000F && ThemeManager.IsThemed && !control.Enabled && control is ListView disabled)
+                    using (var graphics = Graphics.FromHwnd(Handle))
+                        PaintDisabledList(disabled, graphics, Point.Empty);
                 if ((m.Msg == 0x000F || m.Msg == 0x0008) && control is TextBox box) // WM_PAINT, WM_KILLFOCUS
                     using (var graphics = Graphics.FromHwnd(Handle))
                         PaintHint(box, graphics, Point.Empty);
                 if (!ThemeManager.IsThemed || control.Width < 4 || control.Height < 4 ||
                     (control is TextBoxBase text && text.BorderStyle == BorderStyle.None) ||
                     (control is ListView list && list.BorderStyle == BorderStyle.None) ||
+                    (control is ListBox items && items.BorderStyle == BorderStyle.None) ||
                     (control is DataGridView grid && grid.BorderStyle == BorderStyle.None) ||
                     (control is FastColoredTextBoxNS.FastColoredTextBox editor && editor.BorderStyle == BorderStyle.None))
                     return;
@@ -244,6 +263,10 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                         if (control is TextBox printed)
                             PaintHint(printed, graphics, new Point((printed.Width - printed.ClientSize.Width) / 2,
                                 (printed.Height - printed.ClientSize.Height) / 2));
+                        if (control is ListView disabledList && !disabledList.Enabled)
+                            PaintDisabledList(disabledList, graphics,
+                                new Point((disabledList.Width - disabledList.ClientSize.Width) / 2,
+                                    (disabledList.Height - disabledList.ClientSize.Height) / 2));
                         PaintBorder(graphics);
                     }
                 }
@@ -274,15 +297,142 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 using (var border = new Pen(ThemeManager.Palette.Border))
                 {
                     graphics.DrawRectangle(border, 0, 0, control.Width - 1, control.Height - 1);
+                    if (control is ListBox list && list.BorderStyle == BorderStyle.FixedSingle)
+                        return;
                     graphics.DrawRectangle(border, 1, 1, control.Width - 3, control.Height - 3);
                 }
+            }
+
+            // Windows fills a disabled list with the light system color. Rows and column headers are drawn by the theme.
+            private static void PaintDisabledList(ListView list, Graphics graphics, Point origin)
+            {
+                if (list.View != View.Details || !list.OwnerDraw)
+                    return;
+                using (var surface = new Region(list.ClientRectangle))
+                using (var background = new SolidBrush(ThemeManager.Palette.Surface))
+                {
+                    var headerHandle = SendMessage(list.Handle, 0x101F, null, IntPtr.Zero); // LVM_GETHEADER
+                    if (headerHandle != IntPtr.Zero)
+                        using (var headerGraphics = Graphics.FromHwnd(headerHandle))
+                            surface.Exclude(new Rectangle(0, 0, list.ClientSize.Width,
+                                (int)Math.Ceiling(headerGraphics.VisibleClipBounds.Height)));
+                    foreach (ListViewItem item in list.Items)
+                        surface.Exclude(item.Bounds);
+                    surface.Translate(origin.X, origin.Y);
+                    graphics.FillRegion(background, surface);
+                }
+            }
+
+            // Windows ignores the colors of a date picker. Map its light image to the palette by brightness.
+            private bool PaintDatePicker()
+            {
+                var size = control.ClientSize;
+                if (size.Width <= 0 || size.Height <= 0)
+                    return false;
+                var context = BeginPaint(Handle, out var paint);
+                try
+                {
+                    if (context == IntPtr.Zero)
+                        return true;
+                    using (var bitmap = new Bitmap(size.Width, size.Height,
+                        System.Drawing.Imaging.PixelFormat.Format32bppRgb))
+                    using (var buffer = Graphics.FromImage(bitmap))
+                    {
+                        buffer.Clear(Color.White);
+                        var bufferContext = buffer.GetHdc();
+                        try
+                        {
+                            var print = Message.Create(Handle, 0x0318, bufferContext, new IntPtr(0x0C));
+                            base.WndProc(ref print); // WM_PRINTCLIENT, PRF_CLIENT | PRF_ERASEBKGND
+                        }
+                        finally
+                        {
+                            buffer.ReleaseHdc(bufferContext);
+                        }
+                        using (var attributes = new System.Drawing.Imaging.ImageAttributes())
+                        using (var screen = Graphics.FromHdc(context))
+                        {
+                            attributes.SetColorMatrix(BrightnessToPalette());
+                            screen.DrawImage(bitmap, new Rectangle(Point.Empty, size), 0, 0, size.Width, size.Height,
+                                GraphicsUnit.Pixel, attributes);
+                            PaintBorder(screen);
+                        }
+                    }
+                }
+                finally
+                {
+                    EndPaint(Handle, ref paint);
+                }
+                return true;
+            }
+
+            private static System.Drawing.Imaging.ColorMatrix BrightnessToPalette()
+            {
+                var dark = ThemeManager.Palette.Text;
+                var light = ThemeManager.Palette.Surface;
+                var red = (light.R - dark.R) / 255f;
+                var green = (light.G - dark.G) / 255f;
+                var blue = (light.B - dark.B) / 255f;
+                return new System.Drawing.Imaging.ColorMatrix(new[]
+                {
+                    new[] { 0.299f * red, 0.299f * green, 0.299f * blue, 0, 0 },
+                    new[] { 0.587f * red, 0.587f * green, 0.587f * blue, 0, 0 },
+                    new[] { 0.114f * red, 0.114f * green, 0.114f * blue, 0, 0 },
+                    new[] { 0f, 0, 0, 1, 0 },
+                    new[] { dark.R / 255f, dark.G / 255f, dark.B / 255f, 0, 1 }
+                });
             }
 
             public void Dispose()
             {
                 control.HandleCreated -= HandleCreated;
                 control.HandleDestroyed -= HandleDestroyed;
+                header?.ReleaseHandle();
                 ReleaseHandle();
+            }
+        }
+
+        // Paints the part of a list header that is not covered by a column.
+        private sealed class HeaderWindow : NativeWindow
+        {
+            private readonly ListView list;
+
+            private HeaderWindow(ListView list) => this.list = list;
+
+            public static HeaderWindow Attach(ListView list)
+            {
+                var handle = SendMessage(list.Handle, 0x101F, null, IntPtr.Zero); // LVM_GETHEADER
+                if (handle == IntPtr.Zero)
+                    return null;
+                var header = new HeaderWindow(list);
+                header.AssignHandle(handle);
+                RedrawWindow(handle, IntPtr.Zero, IntPtr.Zero, 0x0001); // RDW_INVALIDATE
+                return header;
+            }
+
+            protected override void WndProc(ref Message m)
+            {
+                base.WndProc(ref m);
+                var printing = (m.Msg == 0x0317 || m.Msg == 0x0318) && m.WParam != IntPtr.Zero; // WM_PRINT, WM_PRINTCLIENT
+                if ((m.Msg != 0x000F && !printing) || !ThemeManager.IsThemed || !list.OwnerDraw)
+                    return;
+                var right = 0;
+                foreach (ColumnHeader column in list.Columns)
+                    right += column.Width;
+                Rectangle client;
+                using (var window = Graphics.FromHwnd(Handle))
+                    client = Rectangle.Ceiling(window.VisibleClipBounds);
+                using (var graphics = printing ? Graphics.FromHdc(m.WParam) : Graphics.FromHwnd(Handle))
+                {
+                    if (client.Right <= right)
+                        return;
+                    using (var background = new SolidBrush(ThemeManager.Palette.Raised))
+                    using (var border = new Pen(ThemeManager.Palette.Border))
+                    {
+                        graphics.FillRectangle(background, right, client.Top, client.Right - right, client.Height);
+                        graphics.DrawLine(border, right, client.Bottom - 1, client.Right, client.Bottom - 1);
+                    }
+                }
             }
         }
 
@@ -305,7 +455,7 @@ namespace ServiceBusExplorer.UIHelpers.Theming
             protected override void WndProc(ref Message m)
             {
                 var themed = ThemeManager.IsThemed && tabs.TabCount > 0 &&
-                    tabs.Alignment == TabAlignment.Top && !tabs.Multiline;
+                    tabs.Alignment == TabAlignment.Top;
                 if (themed && m.Msg == 0x0014) // WM_ERASEBKGND
                 {
                     // The complete themed frame is painted below; do not expose a native erase.
@@ -368,12 +518,14 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                 using (var background = new SolidBrush(ThemeManager.Palette.Background))
                 using (var border = new Pen(ThemeManager.Palette.Border))
                 {
-                    var first = tabs.GetTabRect(0);
-                    var last = tabs.GetTabRect(tabs.TabCount - 1);
-                    graphics.FillRectangle(background, 0, 0, tabs.ClientSize.Width, Math.Max(0, first.Top));
-                    graphics.FillRectangle(background, 0, first.Top, Math.Max(0, first.Left), last.Bottom - first.Top);
-                    graphics.FillRectangle(background, last.Right, 0,
-                        Math.Max(0, tabs.ClientSize.Width - last.Right), last.Bottom);
+                    // The tabs can be on several rows.
+                    using (var surface = new Region(tabs.ClientRectangle))
+                    {
+                        surface.Exclude(tabs.DisplayRectangle);
+                        for (var index = 0; index < tabs.TabCount; index++)
+                            surface.Exclude(tabs.GetTabRect(index));
+                        graphics.FillRegion(background, surface);
+                    }
                     // Replace the light 3D edge that Windows draws around the tabs that are not selected.
                     using (var edge = new Pen(ThemeManager.Palette.Background, 2)
                         { Alignment = System.Drawing.Drawing2D.PenAlignment.Inset })
@@ -386,13 +538,6 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                             graphics.DrawRectangle(border, tab.X, tab.Y, tab.Width - 1, tab.Height - 1);
                         }
                     var content = tabs.DisplayRectangle;
-                    graphics.FillRectangle(background, 0, last.Bottom, tabs.ClientSize.Width,
-                        Math.Max(0, content.Y - last.Bottom));
-                    graphics.FillRectangle(background, 0, content.Y, content.X, content.Height);
-                    graphics.FillRectangle(background, content.Right, content.Y,
-                        Math.Max(0, tabs.ClientSize.Width - content.Right), content.Height);
-                    graphics.FillRectangle(background, 0, content.Bottom, tabs.ClientSize.Width,
-                        Math.Max(0, tabs.ClientSize.Height - content.Bottom));
                     if (!(tabs is BorderlessTabControl))
                         graphics.DrawRectangle(border, content.X - 1, content.Y - 1,
                             content.Width + 1, content.Height + 1);
