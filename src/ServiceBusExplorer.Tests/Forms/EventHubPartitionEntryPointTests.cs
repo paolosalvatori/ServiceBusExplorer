@@ -27,7 +27,7 @@ namespace ServiceBusExplorer.Tests.Forms
                 using var pane = new HeaderPanel();
                 using var logPane = new HeaderPanel();
                 using var menu = new ContextMenuStrip();
-                using var tabs = new TabControl();
+                using var tabs = new BorderlessTabControl();
                 using var explorer = new TabPage();
                 tabs.TabPages.Add(explorer);
                 using var actions = new ToolStripMenuItem();
