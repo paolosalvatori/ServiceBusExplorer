@@ -406,6 +406,9 @@ namespace ServiceBusExplorer.Helpers
             return await browserAcquire(cancellationToken).ConfigureAwait(false);
         }
 
+        // MSAL has no constant for this code. It reports that the native broker library did not load or start.
+        const string BrokerInitializationFailed = "wam_runtime_init_failed";
+
         /// <summary>
         /// Returns true when the exception shows the Windows broker itself is unusable, as opposed to
         /// a normal sign-in failure (e.g. user cancelled), which must propagate.
@@ -423,6 +426,7 @@ namespace ServiceBusExplorer.Helpers
                         case MsalError.CannotInvokeBroker:
                         case MsalError.InvalidOwnerWindowType:
                         case MsalError.PlatformNotSupported:
+                        case BrokerInitializationFailed:
                             unavailable = true;
                             break;
                         default:

@@ -86,7 +86,15 @@ jobs:
    
     - name: Compress output
       run: |
-        7z a $env:ZipFilename $env:OUTPUT_PATH\*.*
+        # 7-Zip reads *.* as "names with an extension", which leaves out the runtimes folder.
+        7z a $env:ZipFilename $env:OUTPUT_PATH\*
+        if ($LASTEXITCODE -ne 0) { throw '7-Zip could not create the archive.' }
+
+        # Entra sign-in through Windows needs this library.
+        $library = 'runtimes\win-x64\native\msalruntime.dll'
+        if (-not (7z l -slt $env:ZipFilename | Select-String -SimpleMatch "Path = $library")) {
+          throw "$library is missing from $env:ZipFilename."
+        }
         
     - name: Package the stable Windows installer
       if: env.BUILD_MSIX == 'True'
