@@ -59,7 +59,7 @@ namespace ServiceBusExplorer.Forms
             this.statusStrip = new System.Windows.Forms.StatusStrip();
             this.toolStripStatusLabel = new System.Windows.Forms.ToolStripStatusLabel();
             this.splitContainer = new System.Windows.Forms.SplitContainer();
-            this.mainTabControl = new System.Windows.Forms.TabControl();
+            this.mainTabControl = new ServiceBusExplorer.Controls.BorderlessTabControl();
             this.tabPageDashboard = new System.Windows.Forms.TabPage();
             this.tabPageExplorer = new System.Windows.Forms.TabPage();
             this.mainSplitContainer = new System.Windows.Forms.SplitContainer();
@@ -679,31 +679,34 @@ namespace ServiceBusExplorer.Forms
             this.mainTabControl.Dock = System.Windows.Forms.DockStyle.Fill;
             this.mainTabControl.Location = new System.Drawing.Point(0, 0);
             this.mainTabControl.Name = "mainTabControl";
+            this.mainTabControl.Padding = new System.Drawing.Point(9, 3);
             this.mainTabControl.SelectedIndex = 0;
             this.mainTabControl.Size = new System.Drawing.Size(1008, 566);
             this.mainTabControl.TabIndex = 0;
             //
             // tabPageDashboard
             //
+            this.tabPageDashboard.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.tabPageDashboard.Controls.Add(this.dashboardControl);
+            this.tabPageDashboard.ForeColor = System.Drawing.SystemColors.ControlText;
             this.tabPageDashboard.Location = new System.Drawing.Point(4, 22);
             this.tabPageDashboard.Name = "tabPageDashboard";
             this.tabPageDashboard.Padding = new System.Windows.Forms.Padding(3);
             this.tabPageDashboard.Size = new System.Drawing.Size(1000, 540);
             this.tabPageDashboard.TabIndex = 0;
             this.tabPageDashboard.Text = "Dashboard";
-            this.tabPageDashboard.UseVisualStyleBackColor = true;
             //
             // tabPageExplorer
             //
+            this.tabPageExplorer.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(215)))), ((int)(((byte)(228)))), ((int)(((byte)(242)))));
             this.tabPageExplorer.Controls.Add(this.panelMain);
+            this.tabPageExplorer.ForeColor = System.Drawing.SystemColors.ControlText;
             this.tabPageExplorer.Location = new System.Drawing.Point(4, 22);
             this.tabPageExplorer.Name = "tabPageExplorer";
             this.tabPageExplorer.Padding = new System.Windows.Forms.Padding(3);
             this.tabPageExplorer.Size = new System.Drawing.Size(1000, 540);
             this.tabPageExplorer.TabIndex = 1;
             this.tabPageExplorer.Text = "Explorer";
-            this.tabPageExplorer.UseVisualStyleBackColor = true;
             //
             // mainSplitContainer
             //
@@ -3404,7 +3407,7 @@ namespace ServiceBusExplorer.Forms
         private System.Windows.Forms.SplitContainer mainSplitContainer;
         private HeaderPanel panelTreeView;
         private HeaderPanel panelMain;
-        private System.Windows.Forms.TabControl mainTabControl;
+        private ServiceBusExplorer.Controls.BorderlessTabControl mainTabControl;
         private System.Windows.Forms.TabPage tabPageDashboard;
         private System.Windows.Forms.TabPage tabPageExplorer;
         private Controls.DashboardControl dashboardControl;

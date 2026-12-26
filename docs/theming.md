@@ -55,6 +55,9 @@ public partial class MyForm : ThemedForm
   left, or a label border. Check the disabled state of those yourself.
 - **Owner-drawn tabs:** the theme sizes fixed-size tabs (`ItemSize`) to fit their text. Don't rely on a tiny
   hard-coded `ItemSize` for long captions.
+- **Tab pages:** set `BackColor` and leave `UseVisualStyleBackColor` off, otherwise Windows paints the page and its
+  tab white in the light theme. The Dashboard and Explorer tabs use `BorderlessTabControl`, which draws the same tabs
+  as the entity views and gives the frame the color of the window background in every theme.
 - **Data the user edits must not be recolored.** Color editing controls are excluded from theming on purpose.
 - **Always test both themes**, and high contrast, by changing Options > Theme. Open every new dialog and check
   hover, disabled, selected and focus states.

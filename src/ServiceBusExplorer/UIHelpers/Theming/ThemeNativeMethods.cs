@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
+using ServiceBusExplorer.Controls;
 
 namespace ServiceBusExplorer.UIHelpers.Theming
 {
@@ -392,8 +393,9 @@ namespace ServiceBusExplorer.UIHelpers.Theming
                         Math.Max(0, tabs.ClientSize.Width - content.Right), content.Height);
                     graphics.FillRectangle(background, 0, content.Bottom, tabs.ClientSize.Width,
                         Math.Max(0, tabs.ClientSize.Height - content.Bottom));
-                    graphics.DrawRectangle(border, content.X - 1, content.Y - 1,
-                        content.Width + 1, content.Height + 1);
+                    if (!(tabs is BorderlessTabControl))
+                        graphics.DrawRectangle(border, content.X - 1, content.Y - 1,
+                            content.Width + 1, content.Height + 1);
                 }
             }
 
