@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Copy of the artifact configuration used by the SignPath project. SignPath does not read this file:
-     after changing it, upload it to the project on https://app.signpath.io. See tools/signing/README.md. -->
+     after changing it, upload it to the project on https://app.signpath.io. See tools/signing/README.md.
+     SignPath sets the signature description itself, so authenticode-sign must not have a description. -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <parameters>
     <parameter name="version" required="true" />
@@ -13,7 +14,7 @@
       <include path="app/ServiceBusExplorer.exe" />
       <include path="app/ServiceBusExplorer.*.dll" min-matches="1" max-matches="unbounded" />
       <for-each>
-        <authenticode-sign description="Service Bus Explorer" description-url="https://github.com/paolosalvatori/ServiceBusExplorer" />
+        <authenticode-sign />
       </for-each>
     </pe-file-set>
     <!-- The Windows installer is optional. Its content is signed first, then the package. -->
@@ -22,10 +23,10 @@
         <include path="ServiceBusExplorer.exe" />
         <include path="ServiceBusExplorer.*.dll" min-matches="1" max-matches="unbounded" />
         <for-each>
-          <authenticode-sign description="Service Bus Explorer" description-url="https://github.com/paolosalvatori/ServiceBusExplorer" />
+          <authenticode-sign />
         </for-each>
       </pe-file-set>
-      <authenticode-sign description="Service Bus Explorer" description-url="https://github.com/paolosalvatori/ServiceBusExplorer" />
+      <authenticode-sign />
     </msix-file>
   </zip-file>
 </artifact-configuration>
