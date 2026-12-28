@@ -1,0 +1,96 @@
+name: Sign with SignPath
+description: Signs the Service Bus Explorer files, and optionally the Windows installer, with a SignPath signing policy.
+
+inputs:
+  payload-directory:
+    description: Build output. The signed files replace the unsigned ones here.
+    required: true
+  installer-directory:
+    description: Receives the Windows installer and its update feed when msix-publisher is set.
+    required: false
+    default: msix
+  version:
+    description: Version of the build. The installer needs three numbers.
+    required: true
+  msix-publisher:
+    description: Subject of the signing certificate. Leave it empty to skip the Windows installer.
+    required: false
+    default: ''
+  signing-policy-slug:
+    description: test-signing or release-signing.
+    required: true
+  require-trusted:
+    description: Require a certificate that Windows trusts and a timestamp.
+    required: false
+    default: 'true'
+  timeout-in-seconds:
+    description: How long to wait for SignPath, including the manual approval.
+    required: false
+    default: '600'
+  organization-id:
+    description: SignPath organization ID.
+    required: true
+  project-slug:
+    description: SignPath project slug.
+    required: false
+    default: ServiceBusExplorer
+  api-token:
+    description: API token of the SignPath CI user.
+    required: true
+
+runs:
+  using: composite
+  steps:
+  - name: Collect the files to sign
+    id: collect
+    shell: pwsh
+    env:
+      PAYLOAD_DIRECTORY: ${{ inputs.payload-directory }}
+      INSTALLER_DIRECTORY: ${{ inputs.installer-directory }}
+      BUILD_VERSION: ${{ inputs.version }}
+      PUBLISHER: ${{ inputs.msix-publisher }}
+      ORGANIZATION_ID: ${{ inputs.organization-id }}
+      HAS_TOKEN: ${{ inputs.api-token != '' }}
+    run: |
+      if (!$env:ORGANIZATION_ID) { throw 'Set the repository variable SIGNPATH_ORGANIZATION_ID. See tools/signing/README.md.' }
+      if ($env:HAS_TOKEN -ne 'true') { throw 'Set the repository secret SIGNPATH_API_TOKEN. See tools/signing/README.md.' }
+      $productVersion = ./tools/signing/New-SigningRequest.ps1 -PayloadDirectory $env:PAYLOAD_DIRECTORY -OutputDirectory signing/unsigned -InstallerDirectory $env:INSTALLER_DIRECTORY -Version $env:BUILD_VERSION -Repository $env:GITHUB_REPOSITORY -MsixPublisher $env:PUBLISHER
+      "product-version=$productVersion" >> $env:GITHUB_OUTPUT
+
+  # SignPath reads the files from GitHub, so that it can verify where they were built.
+  - name: Upload the unsigned files
+    id: upload
+    uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+    with:
+      name: unsigned-${{ inputs.signing-policy-slug }}
+      path: signing/unsigned
+      if-no-files-found: error
+      overwrite: true
+      retention-days: 7
+
+  - name: Sign with SignPath
+    uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb # v3.3
+    with:
+      api-token: ${{ inputs.api-token }}
+      organization-id: ${{ inputs.organization-id }}
+      project-slug: ${{ inputs.project-slug }}
+      signing-policy-slug: ${{ inputs.signing-policy-slug }}
+      github-artifact-id: ${{ steps.upload.outputs.artifact-id }}
+      wait-for-completion: true
+      wait-for-completion-timeout-in-seconds: ${{ inputs.timeout-in-seconds }}
+      output-artifact-directory: signing/signed
+      parameters: |
+        version: ${{ toJSON(inputs.version) }}
+        productVersion: ${{ toJSON(steps.collect.outputs.product-version) }}
+
+  - name: Verify the signed files
+    shell: pwsh
+    env:
+      PAYLOAD_DIRECTORY: ${{ inputs.payload-directory }}
+      INSTALLER_DIRECTORY: ${{ inputs.installer-directory }}
+      REQUIRE_TRUSTED: ${{ inputs.require-trusted }}
+    run: |
+      $results = ./tools/signing/Complete-Signing.ps1 -UnsignedDirectory signing/unsigned -SignedDirectory signing/signed -PayloadDirectory $env:PAYLOAD_DIRECTORY -InstallerDirectory $env:INSTALLER_DIRECTORY -RequireTrusted:($env:REQUIRE_TRUSTED -ne 'false')
+      $results | Format-Table -AutoSize | Out-String -Width 200
+      '| File | Status | Signer |', '| --- | --- | --- |' >> $env:GITHUB_STEP_SUMMARY
+      $results | ForEach-Object { "| $($_.File) | $($_.Status) | $($_.Signer) |" } >> $env:GITHUB_STEP_SUMMARY

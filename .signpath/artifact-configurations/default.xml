@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copy of the artifact configuration used by the SignPath project. SignPath does not read this file:
+     after changing it, upload it to the project on https://app.signpath.io. See tools/signing/README.md.
+     SignPath sets the signature description itself, so authenticode-sign must not have a description. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+    <parameter name="productVersion" required="true" />
+  </parameters>
+  <!-- GitHub stores the workflow artifact as a ZIP file. -->
+  <zip-file>
+    <!-- Only files built from this repository. Third-party libraries must not be signed with this certificate. -->
+    <pe-file-set product-name="Service Bus Explorer" product-version="${productVersion}" file-version="${version}">
+      <include path="app/ServiceBusExplorer.exe" />
+      <include path="app/ServiceBusExplorer.*.dll" min-matches="1" max-matches="unbounded" />
+      <for-each>
+        <authenticode-sign />
+      </for-each>
+    </pe-file-set>
+    <!-- The Windows installer is optional. Its content is signed first, then the package. -->
+    <msix-file path="installer/ServiceBusExplorer-${version}.msix" min-matches="0">
+      <pe-file-set product-name="Service Bus Explorer" product-version="${productVersion}" file-version="${version}">
+        <include path="ServiceBusExplorer.exe" />
+        <include path="ServiceBusExplorer.*.dll" min-matches="1" max-matches="unbounded" />
+        <for-each>
+          <authenticode-sign />
+        </for-each>
+      </pe-file-set>
+      <authenticode-sign />
+    </msix-file>
+  </zip-file>
+</artifact-configuration>

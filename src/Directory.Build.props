@@ -2,7 +2,9 @@
 	<PropertyGroup>
 		<GenerateAssemblyCopyrightAttribute>false</GenerateAssemblyCopyrightAttribute>
 		<GenerateAssemblyDescriptionAttribute>false</GenerateAssemblyDescriptionAttribute>
-		<GenerateAssemblyProductAttribute>false</GenerateAssemblyProductAttribute>
+		<!-- Every signed file must carry the same product name. See tools/signing/README.md. -->
+		<Product>Service Bus Explorer</Product>
+		<GenerateAssemblyProductAttribute>true</GenerateAssemblyProductAttribute>
 		<GenerateAssemblyTitleAttribute>false</GenerateAssemblyTitleAttribute>
 		<GenerateAssemblyCompanyAttribute>false</GenerateAssemblyCompanyAttribute>
 		<GenerateAssemblyInfo>true</GenerateAssemblyInfo>

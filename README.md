@@ -162,6 +162,21 @@ Endpoint=sb://<namespace>.servicebus.windows.net/;AuthMode=AAD
 - Local persistence stores metadata only, not passwords or SAS keys
 - Managed identity, Azure CLI auth and service principal auth are not included in this feature
 
+# Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+- Committers and reviewers: [Paolo Salvatori](https://github.com/paolosalvatori) and [Erik Mogensen](https://github.com/ErikMogensen)
+- Approvers: [Paolo Salvatori](https://github.com/paolosalvatori)
+
+Releases are signed starting with the first one that links to this policy. Earlier releases are not signed. See [how releases are signed](tools/signing/README.md).
+
+## Privacy policy
+
+When it starts, Service Bus Explorer asks GitHub for the latest release, to tell you when a new version is available. The request contains no information about you, your connections or your data. GitHub receives your IP address, as with any web request: see the [GitHub privacy statement](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement).
+
+Apart from that, this program will not transfer any information to other networked systems unless specifically requested by the user or the person installing or operating it. The Azure services and the Microsoft sign-in that you connect to are covered by the [Microsoft privacy statement](https://privacy.microsoft.com/privacystatement).
+
 # Contributions
 There are no dedicated developers so development is entirely based on voluntary effort.
 
