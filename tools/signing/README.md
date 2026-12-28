@@ -18,6 +18,8 @@ In the SignPath project:
 3. Use the content of [`default.xml`](../../.signpath/artifact-configurations/default.xml) as the default artifact configuration. SignPath doesn't read the file from the repository, so upload it again after every change.
 4. Make the CI user a submitter of `test-signing` and `release-signing`, and add the maintainers who approve releases as approvers of `release-signing`.
 
+Install the [SignPath GitHub App](https://github.com/apps/signpath) and give it access to this repository only. Without it, SignPath rejects every request with `Failed to retrieve GitHub App token`.
+
 In the GitHub repository, under **Settings > Secrets and variables > Actions**:
 
 | Kind | Name | Value |
