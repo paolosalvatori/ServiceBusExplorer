@@ -53,16 +53,17 @@ jobs:
     uses: ./.github/workflows/build-test.yml
     with: 
       release-version: ${{ needs.get-version.outputs.release-version }}
-      cache-build: true
+      upload-build: true
 
   publish-it:
     needs: [check-tag-branch, get-version, call-build-test]
     permissions:
       contents: write
-      id-token: write
+      actions: read
     uses: ./.github/workflows/publish.yml
     secrets:
       CHOCO_TOKEN: ${{ secrets.CHOCOTOKEN }}
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
     with: 
       release-version: ${{ needs.get-version.outputs.release-version }}
 

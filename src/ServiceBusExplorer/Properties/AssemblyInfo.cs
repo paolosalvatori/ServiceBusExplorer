@@ -14,7 +14,6 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTitle("Service Bus Explorer")]
 [assembly: AssemblyDescription("The Service Bus Explorer allows users to connect to a Service Bus namespace and easily administer and test the entities of an Azure Service Bus namespace. The tool provides advanced features like import/export functionality and the ability to test entities.")]
 [assembly: AssemblyCompany("Paolo Salvatori")]
-[assembly: AssemblyProduct("Service Bus Explorer")]
 [assembly: AssemblyCopyright("Copyright © Microsoft 2017")]
 
 
