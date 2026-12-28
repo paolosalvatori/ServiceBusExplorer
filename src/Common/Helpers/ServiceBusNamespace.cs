@@ -22,6 +22,7 @@
 #region Using Directives
 
 using System;
+using System.Configuration;
 using Microsoft.ServiceBus;
 using Microsoft.ServiceBus.Messaging;
 using System.Text.RegularExpressions;
@@ -569,6 +570,40 @@ namespace ServiceBusExplorer.Helpers
             if (selection == null) throw new ArgumentNullException(nameof(selection));
             configuration.SaveStringSetting(externalSelectionKey, selection.ToSetting());
             Selection = selection;
+        }
+
+        public bool TryRememberSelection(TwoFilesConfiguration configuration, string key,
+            NamespaceSelection selection, WriteToLogDelegate writeToLog, string environmentConnectionString)
+        {
+            if (IsEntra || KnownSelection != null || selection == null) return false;
+
+            if (HasExternalCredentials)
+            {
+                var profiles = GetMessagingNamespaces(configuration, writeToLog, environmentConnectionString);
+                if (!profiles.TryGetValue(key, out var current) || current.externalSelectionKey != externalSelectionKey ||
+                    current.ConnectionString != ConnectionString || current.KnownSelection != null) return false;
+                SaveExternalSelection(configuration, selection);
+            }
+            else
+            {
+                Configuration file = null;
+                var profiles = configuration.GetHashtableFromSection(ServiceBusNamespaces, (source, name) =>
+                {
+                    if (string.Equals(name, key, StringComparison.OrdinalIgnoreCase)) file = source;
+                });
+
+                if (file == null || (string)profiles[key] != ConnectionString) return false;
+                var settingKey = Common.Helpers.ConfigurationHelper.NamespaceServiceSettingPrefix + key;
+                var settings = file.AppSettings.Settings;
+                var existing = settings[settingKey];
+                if (NamespaceSelection.FromSetting(existing?.Value) != null) return false;
+                if (existing == null) settings.Add(settingKey, selection.ToSetting());
+                else existing.Value = selection.ToSetting();
+                file.Save(ConfigurationSaveMode.Modified);
+                Selection = selection;
+            }
+
+            return true;
         }
 
         public NamespaceSelection KnownSelection => UseDevelopmentEmulator && Selection?.Service != NamespaceService.Custom

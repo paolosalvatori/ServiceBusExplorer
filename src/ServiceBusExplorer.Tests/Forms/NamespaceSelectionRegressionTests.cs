@@ -210,6 +210,65 @@ namespace ServiceBusExplorer.Tests.Forms
         }
 
         [Fact]
+        public void RememberedServiceChangesOnlyTheWinningProfileMetadata() =>
+            WithProfileConfiguration(CheckRememberedService, storedProfile: LocalSas);
+
+        private static void CheckRememberedService()
+        {
+            void Log(string message, bool asynchronous) { }
+            var userFile = Path.GetTempFileName();
+            try
+            {
+                var appFile = AppDomain.CurrentDomain.SetupInformation.ConfigurationFile;
+                var app = XDocument.Load(appFile);
+                var user = new XDocument(app);
+                var credential = user.Root.Element("serviceBusNamespaces").Elements("add").Single().Attribute("value");
+                var original = credential.Value;
+                credential.Value = original.Replace("localhost", "other.invalid");
+                user.Save(userFile);
+
+                TwoFilesConfiguration Read() => TwoFilesConfiguration.Create(userFile, ConfigFileUse.BothConfig);
+                var chosen = new NamespaceSelection(NamespaceService.EventHubs);
+                var fromApplication = ServiceBusNamespace.GetMessagingNamespaces(
+                    TwoFilesConfiguration.Create(ConfigFileUse.ApplicationConfig), Log)[SavedProfileKey];
+                Assert.False(fromApplication.TryRememberSelection(Read(), SavedProfileKey, chosen, Log, null));
+                var fromUser = ServiceBusNamespace.GetMessagingNamespaces(Read(), Log)[SavedProfileKey];
+                Assert.True(fromUser.TryRememberSelection(Read(), SavedProfileKey, chosen, Log, null));
+
+                Assert.True(XNode.DeepEquals(app, XDocument.Load(appFile)));
+                var saved = XDocument.Load(userFile);
+                Assert.True(XNode.DeepEquals(user.Root.Element("serviceBusNamespaces"), saved.Root.Element("serviceBusNamespaces")));
+                var reloaded = ServiceBusNamespace.GetMessagingNamespaces(Read(), Log)[SavedProfileKey];
+                Assert.Equal(NamespaceService.EventHubs, reloaded.KnownSelection.Service);
+                Assert.Equal(credential.Value, reloaded.ConnectionString);
+                Assert.False(reloaded.TryRememberSelection(Read(), SavedProfileKey,
+                    new NamespaceSelection(NamespaceService.Relay), Log, null));
+            }
+            finally { File.Delete(userFile); }
+        }
+
+        [Fact]
+        public void RememberingEnvironmentServiceDoesNotCopyItsCredentials() =>
+            WithProfileConfiguration(CheckRememberedEnvironmentService, storedProfile: LocalSas);
+
+        private static void CheckRememberedEnvironmentService()
+        {
+            const string environment = "Endpoint=sb://localhost/;SharedAccessKeyName=env;SharedAccessKey=rememberEnvironmentOnly";
+            void Log(string message, bool asynchronous) { }
+            TwoFilesConfiguration Read() => TwoFilesConfiguration.Create(ConfigFileUse.ApplicationConfig);
+            var profile = ServiceBusNamespace.GetMessagingNamespaces(Read(), Log, environment)[EnvironmentKey];
+            var choice = new NamespaceSelection(NamespaceService.NotificationHubs);
+
+            Assert.False(profile.TryRememberSelection(Read(), EnvironmentKey, choice, Log,
+                environment.Replace("rememberEnvironmentOnly", "rotated")));
+            Assert.True(profile.TryRememberSelection(Read(), EnvironmentKey, choice, Log, environment));
+            var config = File.ReadAllText(AppDomain.CurrentDomain.SetupInformation.ConfigurationFile);
+            Assert.DoesNotContain("rememberEnvironmentOnly", config);
+            Assert.Equal(NamespaceService.NotificationHubs,
+                ServiceBusNamespace.GetMessagingNamespaces(Read(), Log, environment)[EnvironmentKey].KnownSelection.Service);
+        }
+
+        [Fact]
         public void OriginalConfigurationMethodsRemainPublicWithTheirExactSignatures()
         {
             var s = typeof(string);
